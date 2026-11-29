@@ -3,14 +3,19 @@
 package main
 
 import (
+	"context"
+	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"syscall"
+	"time"
 
 	"github.com/egoist/mygo"
 	_ "github.com/egoist/mygo/plugins/automation"
+	"github.com/yuluo-yx/mory/internal/appupdate"
 	"github.com/yuluo-yx/mory/internal/document"
 )
 
@@ -79,6 +84,14 @@ func init() {
 	}
 	nativeReadyHook = func(a *app) {
 		if dir := os.Getenv("MORY_E2E_FIXTURES"); dir != "" {
+			// Serve release fixtures through the real HTTP client without public network calls.
+			if endpoint := os.Getenv("MORY_E2E_UPDATE_ENDPOINT"); endpoint != "" {
+				checkLatestRelease = func(ctx context.Context) (*appupdate.Release, error) {
+					return appupdate.Check(ctx, &http.Client{Timeout: 5 * time.Second}, endpoint, applicationVersion(), runtime.GOARCH)
+				}
+			} else {
+				a.updates.checked = true
+			}
 			// A test harness may activate its own native window without relying
 			// on translated menus or changing the editor's focused field/caret.
 			activation := make(chan os.Signal, 1)

@@ -11,6 +11,7 @@ var settingsCategories = []struct {
 	{"General", iconSliders},
 	{"Editor", iconFileText},
 	{"Themes", iconImage},
+	{"Plugins", iconCode},
 	{"Keyboard shortcuts", iconKeyboard},
 	{"About", iconInfo},
 }
@@ -37,6 +38,7 @@ func (a *app) settingsNavigation(c *ui.Context) {
 	if back.Clicked() {
 		a.closeSettings()
 	}
+	ui.Row(c).Justify(ui.End).Children(func() { a.updateBadge(c) })
 	ui.Text(c, a.tr("Settings")).FontSize(22).Bold().Padding(18, 10, 14)
 	selected := 0
 	for i, category := range settingsCategories {

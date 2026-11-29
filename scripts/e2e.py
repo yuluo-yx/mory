@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Exercise a real macOS MyGo window using its opt-in automation socket."""
 import argparse
+import base64
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import threading
 import json
 import os
 from pathlib import Path
@@ -36,6 +39,32 @@ def exercise(binary, root, suite="all"):
     (fixtures / "image.png").write_bytes(png)
     (fixtures / "collection" / "image.png").write_bytes(png)
     env = dict(os.environ, MORY_LIBRARY=str(root / "library"), MYGO_AUTOMATION=str(sock_path), MORY_E2E_PDF=str(root / "export.pdf"), MORY_E2E_FIXTURES=str(fixtures))
+    class ReleaseHandler(BaseHTTPRequestHandler):
+        mode = "new"
+
+        def do_GET(self):
+            status = 400 if type(self).mode == "error" else 200
+            version = "0.0.1" if type(self).mode == "old" else "9999.0.0"
+            data = json.dumps({
+                "tag_name": "v" + version,
+                "draft": False,
+                "prerelease": False,
+                "assets": [{"name": f"mory-{version}-macos-{arch}.dmg",
+                            "browser_download_url": f"https://github.com/yuluo-yx/mory/releases/download/v{version}/mory-{version}-macos-{arch}.dmg"}
+                           for arch in ("arm64", "amd64")],
+            }).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *_args):
+            pass
+
+    update_server = ThreadingHTTPServer(("127.0.0.1", 0), ReleaseHandler)
+    threading.Thread(target=update_server.serve_forever, daemon=True).start()
+    env["MORY_E2E_UPDATE_ENDPOINT"] = f"http://127.0.0.1:{update_server.server_port}/latest"
     process = subprocess.Popen([str(binary)], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     channel = None
     try:
@@ -211,8 +240,52 @@ def exercise(binary, root, suite="all"):
         act("Split")
         act("Read")
         act("Write")
+        act("Settings")
         act("Plugins")
+        act("Manage")
         act("Run Reading statistics")
+        act("Back from settings")
+        # Exercise real HTTP checks and the native About UI without public network access.
+        call("menu", path=["Mory", "Check for updates…"])
+        act("Download update")
+        expected_arch = "arm64" if os.uname().machine == "arm64" else "amd64"
+        expected_download = f"https://github.com/yuluo-yx/mory/releases/download/v9999.0.0/mory-9999.0.0-macos-{expected_arch}.dmg"
+        assert expected_download in (fixtures / "opened-links.txt").read_text().splitlines()
+        assert next(n for n in nodes() if n.get("label") == "Update status")["value"] == "New version 9999.0.0 is available"
+        image_dir = os.environ.get("MORY_TEST_IMAGES")
+        if image_dir:
+            image_path = Path(image_dir)
+            image_path.mkdir(parents=True, exist_ok=True)
+            (image_path / "about-update.png").write_bytes(base64.b64decode(call("capture")["png"]))
+            act("General")
+            act("Application language")
+            act("简体中文")
+            act("关于")
+            assert next(n for n in nodes() if n.get("label") == "更新状态")["value"] == "新版本 9999.0.0 可用"
+            (image_path / "about-update-zh.png").write_bytes(base64.b64decode(call("capture")["png"]))
+            act("通用")
+            act("应用语言")
+            act("English")
+            act("About")
+        act("Back from settings")
+        act("Show available update")
+        ReleaseHandler.mode = "error"
+        call("menu", path=["Mory", "Check for updates…"])
+        deadline = time.monotonic() + 5
+        while not any(n.get("label") == "Retry" for n in nodes()):
+            if time.monotonic() > deadline:
+                raise AssertionError("Update failure did not offer retry")
+            time.sleep(0.02)
+        ReleaseHandler.mode = "old"
+        act("Retry")
+        deadline = time.monotonic() + 5
+        while not any(n.get("label") == "Update status" and n.get("value") == "Mory is up to date." for n in nodes()):
+            if time.monotonic() > deadline:
+                raise AssertionError("Update retry did not report the latest installed version")
+            time.sleep(0.02)
+        assert not any(n.get("label") == "Show available update" for n in nodes())
+        print("Native updates passed: About status / architecture-specific download / badge navigation / failure retry / up-to-date result.")
+        act("Back from settings")
         act("Toggle favorite")
         act("Toggle focus mode")
         act("Toggle focus mode")
@@ -482,6 +555,8 @@ def exercise(binary, root, suite="all"):
         assert not saved.get("deleted", False) and saved["starred"]
         print("Native E2E passed: launch, Unicode editing, formatting, save, modes, plugin, favorite, trash file moves, restore, empty quote editing, external removal, settings, native PDF, quit.")
     finally:
+        update_server.shutdown()
+        update_server.server_close()
         if channel and process.poll() is None:
             try:
                 # Let the app restore the original clipboard even if an

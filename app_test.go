@@ -19,6 +19,8 @@ func testApp(t *testing.T) *app {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// General UI tests stay offline; update tests provide explicit release fixtures.
+	a.updates.checked = true
 	return a
 }
 func click(t *testing.T, tt *ui.Tester, text string) {
@@ -262,9 +264,18 @@ func TestViewsAndOverlays(t *testing.T) {
 	click(t, tt, "Back from settings")
 	click(t, tt, "List view")
 	click(t, tt, "Grid view")
+	click(t, tt, "Settings")
 	click(t, tt, "Plugins")
+	click(t, tt, "Manage")
+	if !a.pluginsOpen {
+		t.Fatal("settings did not open the plugin manager")
+	}
 	click(t, tt, "Reload plugins")
 	click(t, tt, "Done")
+	if a.pluginsOpen || !a.settingsOpen || a.settingsTab != "Plugins" {
+		t.Fatal("closing the plugin manager did not return to plugin settings")
+	}
+	click(t, tt, "Back from settings")
 	a.openNote(a.lib.Notes[0])
 	tt.Frame()
 	if dir := os.Getenv("MORY_TEST_IMAGES"); dir != "" {

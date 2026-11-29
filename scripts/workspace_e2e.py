@@ -346,17 +346,17 @@ def exercise_workspace(call, nodes, act, key, root, restart):
 
     pointer("Settings")
     pointer("Keyboard shortcuts")
-    categories = ("General", "Editor", "Themes", "Keyboard shortcuts", "About")
+    categories = ("General", "Editor", "Themes", "Plugins", "Keyboard shortcuts", "About")
     protected = {node["label"]: node["bounds"] for node in nodes()
                  if node.get("label") in {"Global quick note shortcut", "Save shortcuts", "Back from settings", *categories}}
-    assert len(protected) == 8, protected
+    assert len(protected) == 9, protected
     for label in categories:
         for offset in (50, 180, 50):
             call("input", events=[event(control(label), "pointerMove", offset=offset)])
             actual = {node.get("label"): node["bounds"] for node in nodes() if node.get("label") in protected}
             assert actual == protected, (label, offset, protected, actual)
     for label, expected in (("General", "Application language"), ("Editor", "Outline text size"),
-                            ("Themes", "Writing style"), ("About", "Application version")):
+                            ("Themes", "Writing style"), ("Plugins", "Manage"), ("About", "Application version")):
         pointer(label, "tab")
         control(expected)
         title = control("Settings section title")["bounds"]
@@ -374,7 +374,7 @@ def exercise_workspace(call, nodes, act, key, root, restart):
     control("Application version")
     pointer("Back from settings")
     opened(first)
-    check("settings sidebar replacement / five categories / stable hover / keyboard navigation / about / return to document")
+    check("settings sidebar replacement / six categories / stable hover / keyboard navigation / about / return to document")
 
     # A fresh library has one built-in style. User CSS remains switchable and
     # survives a reset; presentation changes must never alter document source.

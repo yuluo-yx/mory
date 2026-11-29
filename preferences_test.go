@@ -77,6 +77,7 @@ func TestSettingsCategoriesAndOutlineSize(t *testing.T) {
 	}{
 		{"General", "Application language", "Writing style"},
 		{"Themes", "Writing style", "Outline text size"},
+		{"Plugins", "Manage", "Application language"},
 		{"Keyboard shortcuts", "Global quick note shortcut", "Application language"},
 		{"Editor", "Outline text size", "Writing style"},
 	} {

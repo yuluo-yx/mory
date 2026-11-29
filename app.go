@@ -27,6 +27,7 @@ type app struct {
 	// The outline retains only visible heading controls, like the document list.
 	outlineList                                                                     ui.ListState
 	associationStatus                                                               string
+	updates                                                                         updateState
 	searchFocus                                                                     bool
 	settingsTab                                                                     string
 	shortcutDraft                                                                   map[string]string

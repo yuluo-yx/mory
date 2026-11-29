@@ -9,8 +9,6 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/plugins/updater"
-	"github.com/egoist/mygo/plugins/updater/native"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -20,7 +18,6 @@ var nativeReadyHook func(*app)
 func main() {
 	mygo.App.SetName("Mory")
 	mygo.App.SetLanguages("en", "zh-Hans")
-	mygo.Use(native.New(updater.Options{}))
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
 	}
@@ -155,7 +152,17 @@ func (a *app) newWindow() {
 	})
 }
 
-func (a *app) installMenu() { mygo.App.SetMenu(a.buildMenu(updater.MenuItem())) }
+func (a *app) installMenu() {
+	mygo.App.SetMenu(a.buildMenu(&mygo.MenuItem{
+		Label: a.tr("Check for updates…"),
+		Click: func(*mygo.MenuItem, *mygo.Window) {
+			a.checkForUpdates()
+			if a.win != nil {
+				a.win.Update(func() {})
+			}
+		},
+	}))
+}
 
 // Native menus and shortcut settings share stable action names.
 func (a *app) buildMenu(updateItem *mygo.MenuItem) *mygo.Menu {

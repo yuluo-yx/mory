@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -27,6 +26,15 @@ func (a *app) settingsContent(c *ui.Context) {
 					a.savePreferences()
 				}
 				a.themeControls(c)
+			})
+		case "Plugins":
+			settingsCard(c, a.tr("Your writing workbench"), func() {
+				ui.Text(c, a.tr("JavaScript transforms run locally in moejs.")).TextColor(c.Theme().TextMuted)
+				ui.Text(c, a.tr("Add .js files exporting transform({ title, markdown }). Return { markdown } or { message }."))
+				// Reuse the plugin manager so settings and shortcuts share one workflow.
+				if ui.Button(c, a.tr("Manage")).AlignSelf(ui.Start).Clicked() {
+					a.pluginsOpen = true
+				}
 			})
 		case "About":
 			a.aboutSettings(c)
@@ -73,13 +81,11 @@ func (a *app) aboutSettings(c *ui.Context) {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(8).Children(func() {
 			ui.Text(c, "Mory").FontSize(32).Bold()
 			ui.Text(c, a.tr("A calm, local writing space for macOS.")).TextColor(c.Theme().TextMuted)
-			version := mygo.App.Version()
-			if version == "" {
-				version = "dev"
-			}
+			version := applicationVersion()
 			ui.Text(c, a.trf("Version %s", version)).Label(a.tr("Application version")).Value(version).FontSize(13).TextColor(c.Theme().TextMuted)
 		})
 	})
+	a.updateSettings(c)
 	settingsCard(c, a.tr("Made for your writing"), func() {
 		ui.Text(c, a.tr("Write and organize Markdown, MDX and DocxXML documents in a native macOS app. Switch between Write, Source, Split and Read to suit your work."))
 	})

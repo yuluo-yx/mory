@@ -74,6 +74,7 @@ func (a *app) view(c *ui.Context) {
 	})
 	a.services = c.Services()
 	a.theme(c)
+	a.pollUpdates(c)
 	a.capture()
 	a.beginLinkHover(c)
 	defer a.endLinkHover()
@@ -166,6 +167,7 @@ func (a *app) sidebar(c *ui.Context) ui.Element {
 		}
 		// Window control placeholder & sidebar toggle
 		ui.Row(c).Height(24).AlignItems(ui.Center).Justify(ui.End).Padding(0, 6).Children(func() {
+			a.updateBadge(c)
 			btn := ghostButton(c, "").Label(a.tr("Toggle sidebar")).Tooltip(a.tr("Toggle sidebar")).Padding(3, 5).Radius(5)
 			btn.Children(func() {
 				ui.Icon(c, iconSidebar()).Width(15).Height(15).TextColor(t.TextMuted)
