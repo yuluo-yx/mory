@@ -21,6 +21,7 @@ from clipboard_e2e import exercise_clipboard, exercise_attachments
 from workspace_e2e import exercise_workspace
 from writing_e2e import exercise_writing
 from table_e2e import exercise_tables
+from export_e2e import exercise_export
 from library_records import note_paths, read_note
 
 
@@ -38,6 +39,13 @@ def exercise(binary, root, suite="all"):
     png += chunk(b"IDAT", zlib.compress(b"\0\x66\x7c\x54\xff")) + chunk(b"IEND", b"")
     (fixtures / "image.png").write_bytes(png)
     (fixtures / "collection" / "image.png").write_bytes(png)
+    # Install the generic example only for its isolated export suite.
+    if suite == "export":
+        plugin_dir = root / "library" / "plugins"
+        plugin_dir.mkdir(parents=True)
+        example = Path(__file__).resolve().parent.parent / "examples" / "plugins" / "Static site.js"
+        (plugin_dir / example.name).write_text(example.read_text())
+        (fixtures / "site" / "content" / "articles" / "notes").mkdir(parents=True)
     env = dict(os.environ, MORY_LIBRARY=str(root / "library"), MYGO_AUTOMATION=str(sock_path), MORY_E2E_PDF=str(root / "export.pdf"), MORY_E2E_FIXTURES=str(fixtures))
     class ReleaseHandler(BaseHTTPRequestHandler):
         mode = "new"
@@ -207,6 +215,8 @@ def exercise(binary, root, suite="all"):
             exercise_tables(call, nodes, act, key, root, fixtures)
         if suite == "attachment":
             exercise_attachments(call, nodes, act, key, root, fixtures)
+        if suite == "export":
+            exercise_export(call, nodes, act, root, fixtures, png)
         if suite != "all":
             call("menu", path=["Mory", "Quit Mory"])
             process.wait(timeout=10)
@@ -578,7 +588,7 @@ def exercise(binary, root, suite="all"):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
-    parser.add_argument("--suite", choices=["all", "workspace", "writing", "editor", "table", "attachment"], default="all")
+    parser.add_argument("--suite", choices=["all", "workspace", "writing", "editor", "table", "attachment", "export"], default="all")
     args = parser.parse_args()
     binary = args.binary.resolve()
     output = Path(".test-output")

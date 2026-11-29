@@ -23,6 +23,7 @@ with tempfile.TemporaryDirectory(prefix="check-", dir=output) as temp:
     coverage_dir = work / "native"
     coverage_dir.mkdir()
     run("python3", "scripts/e2e.py", str(work / "mory"), env=dict(os.environ, GOCOVERDIR=str(coverage_dir)))
+    run("python3", "scripts/e2e.py", str(work / "mory"), "--suite", "export", env=dict(os.environ, GOCOVERDIR=str(coverage_dir)))
     run("go", "tool", "covdata", "textfmt", "-i=" + str(coverage_dir), "-o=" + str(work / "native.out"))
     regions = {}
     for profile in [work / "unit.out", work / "native.out"]:

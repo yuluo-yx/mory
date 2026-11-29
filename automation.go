@@ -79,6 +79,9 @@ func init() {
 			return []string{filepath.Join(dir, "Fixture import.md")}, nil
 		}
 		saveDialog = func(options mygo.SaveDialogOptions) (string, error) {
+			if options.Title == "Export User: Static site" {
+				return filepath.Join(dir, "site", "content", "articles", "notes", options.DefaultPath), nil
+			}
 			return filepath.Join(dir, options.DefaultPath), nil
 		}
 	}
