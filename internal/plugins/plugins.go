@@ -7,11 +7,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/MoeForge/moejs"
+	"github.com/yuluo-yx/mory/internal/exportfiles"
 )
 
 //go:embed builtin/*.js
@@ -21,14 +23,21 @@ type Plugin struct {
 	Name, Path string
 	module     *moejs.Module
 	hook       moejs.Hook
+	Exporter   bool
 }
 type Input struct {
 	Title    string `json:"title"`
 	Markdown string `json:"markdown"`
+	ID       string `json:"id,omitempty"`
+	Date     string `json:"date,omitempty"`
+	Cover    string `json:"cover,omitempty"`
 }
 type Output struct {
 	Markdown *string `json:"markdown"`
 	Message  string  `json:"message"`
+	Title    string  `json:"title,omitempty"`
+	// Assets describes a host-managed layout without granting filesystem access.
+	Assets *exportfiles.Layout `json:"assets,omitempty"`
 }
 
 // Load discovers local scripts without executing them. A malformed script is
@@ -81,11 +90,17 @@ func Compile(name, source string) (*Plugin, error) {
 	if err != nil {
 		return nil, err
 	}
-	h, err := m.Hook("transform")
+	// Export-only modules appear in the export menu, never as editor transforms.
+	exporter := slices.Contains(m.Exports(), "exportDocument")
+	hook := "transform"
+	if exporter {
+		hook = "exportDocument"
+	}
+	h, err := m.Hook(hook)
 	if err != nil {
 		return nil, err
 	}
-	return &Plugin{Name: strings.TrimSuffix(name, ".js"), module: m, hook: h}, nil
+	return &Plugin{Name: strings.TrimSuffix(name, ".js"), module: m, hook: h, Exporter: exporter}, nil
 }
 
 func (p *Plugin) Run(ctx context.Context, in Input) (Output, error) {
@@ -116,6 +131,9 @@ func (p *Plugin) Run(ctx context.Context, in Input) (Output, error) {
 	var out Output
 	if err = rt.Unmarshal(value, &out); err != nil {
 		return out, err
+	}
+	if p.Exporter && out.Markdown == nil {
+		return out, fmt.Errorf("%s: return markdown for export", p.Name)
 	}
 	if out.Markdown == nil && out.Message == "" {
 		return out, fmt.Errorf("%s: return markdown or a message", p.Name)

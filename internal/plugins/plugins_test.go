@@ -67,6 +67,31 @@ func TestSandboxAndLimits(t *testing.T) {
 	}
 }
 
+func TestExportHooks(t *testing.T) {
+	p, err := Compile("Export.js", `export function exportDocument({title, markdown, id, date, cover}) { return {title, markdown, assets: {contentDir: "docs", assetDir: "static/files", urlPrefix: "/files", frontmatterFields: ["cover"]}, message: id + date + cover}; }`)
+	if err != nil || !p.Exporter {
+		t.Fatal(p, err)
+	}
+	out, err := p.Run(context.Background(), Input{Title: "Title", Markdown: "Body", ID: "id", Date: "date", Cover: "cover"})
+	if err != nil || out.Title != "Title" || *out.Markdown != "Body" || out.Message != "iddatecover" || out.Assets.URLPrefix != "/files" {
+		t.Fatal(out, err)
+	}
+	bad, err := Compile("Missing", `export function exportDocument() { return {message:"no document"}; }`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bad.Run(context.Background(), Input{}); err == nil {
+		t.Fatal("export without markdown accepted")
+	}
+	bad, err = Compile("Not callable", `export const exportDocument = 1;`)
+	if err == nil {
+		_, err = bad.Run(context.Background(), Input{})
+	}
+	if err == nil {
+		t.Fatal("non-callable export accepted")
+	}
+}
+
 func TestDiscovery(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "custom.js"), []byte(`export function transform() { return { message: "hello" }; }`), 0o644); err != nil {

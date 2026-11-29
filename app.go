@@ -640,6 +640,10 @@ func (a *app) trash(n *library.Note) {
 }
 
 func (a *app) runPlugin(p *plugins.Plugin) {
+	if p.Exporter {
+		a.choosePluginExport(p)
+		return
+	}
 	if a.current == nil {
 		return
 	}

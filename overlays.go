@@ -30,7 +30,7 @@ func (a *app) overlays(c *ui.Context) {
 					}
 				})
 			}
-			ui.Text(c, a.tr("Add .js files exporting transform({ title, markdown }). Return { markdown } or { message }.")).FontSize(12)
+			ui.Text(c, a.tr("Add .js files exporting transform for editing or exportDocument for the export menu.")).FontSize(12)
 			ui.Row(c).Gap(8).Children(func() {
 				if ui.Button(c, a.tr("Open plugin folder")).Clicked() {
 					a.reveal(a.lib.Dir + "/plugins")
@@ -214,6 +214,14 @@ func (a *app) overlays(c *ui.Context) {
 				if ui.Button(c, a.tr("Export ")+format).FillWidth().Clicked() {
 					a.exportOpen = false
 					a.chooseExport(format)
+				}
+			}
+			for _, p := range a.plugins {
+				if p.Exporter && !a.lib.Settings.DisabledPlugins[p.Name] {
+					if ui.Button(c, a.tr("Export ")+strings.TrimPrefix(p.Name, "User: ")).FillWidth().Clicked() {
+						a.exportOpen = false
+						a.choosePluginExport(p)
+					}
 				}
 			}
 		})

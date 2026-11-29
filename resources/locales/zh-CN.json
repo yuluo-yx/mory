@@ -1,6 +1,6 @@
 {
   "A little space for something new.": "给新想法留一点空间。",
-  "Add .js files exporting transform({ title, markdown }). Return { markdown } or { message }.": "添加导出 transform({ title, markdown }) 的 .js 文件，返回 { markdown } 或 { message }。",
+  "Add .js files exporting transform for editing or exportDocument for the export menu.": "添加 .js 文件：transform 用于编辑转换，exportDocument 用于添加导出菜单项。",
   "Add a link": "添加链接",
   "Align": "对齐",
   "All notes": "全部文稿",
