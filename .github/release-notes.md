@@ -1,12 +1,12 @@
-Mory 0.0.3 improves everyday writing, document navigation, and local storage in the native macOS Markdown editor.
+Mory 0.0.4 improves document browsing, table editing, image imports, and everyday writing in the native macOS Markdown editor.
 
-- Store documents as readable Markdown or DocxXML files with embedded metadata, including history, recovery, and trash records.
-- Preserve heading numbering and caret positions across edits, with numbering continued from preceding sections.
-- Improve empty-block deletion, list exit, indentation, Unicode editing, and undo/redo across Write, Source, Split, and Read modes.
-- Insert pasted files atomically and wait for native clipboard results before updating the document.
-- Stabilize document and folder navigation, search, batch actions, trash restoration, and shortcut cancellation.
-- Keep the caret visible in dark mode, move from the title into the body with Enter, and use Seravek for Latin text alongside the bundled Luo Chinese font.
-- Expand native end-to-end coverage for workspace navigation and everyday writing, and update moejs to v0.1.1 and mygo to v0.9.2.
+- Browse a redesigned home with folder stacks and portrait document previews. Resize the sidebar and start with only the latest document's folder path expanded.
+- Edit tables with hover controls, edge insertion, row and column operations, and a table-size picker.
+- Use full-width covers that scroll with the document, an offline cover gallery, and local cover uploads.
+- Import images and attachments while preserving their original bytes. Keep imported document filenames and use readable titles for new document files, with numbered suffixes for collisions.
+- Delete and restore folders through Trash while preserving their structure and references to external documents. Recover documents after failed saves.
+- Improve empty-block deletion, document-link hover and opening, document actions, and Finder navigation.
+- Use the unified built-in yuluo writing style while keeping custom CSS. Navigate settings from sidebar categories and view application details in About.
 
 ## Downloads
 
@@ -18,6 +18,8 @@ Requires macOS 13 or later. Open the matching DMG and drag Mory to Applications.
 
 ## Library migration and rollback
 
-Back up the complete document library before opening it in this version. Existing JSON document records are automatically converted to Markdown or DocxXML files, including history, recovery, and trash records. Source text and metadata are preserved; conflicting destination files stop migration rather than being overwritten.
+Back up the complete document library before opening it in this version. Existing ID-based document filenames are converted to readable names while preserving contents and metadata. Imported documents retain recorded filenames; older imports without filename metadata use their titles. Name collisions receive numbered suffixes. Legacy JSON document, history, recovery, and trash records are also converted to Markdown or DocxXML when upgrading from releases that used JSON storage; conflicting storage-conversion destinations are not overwritten.
 
-Older releases do not read the new document storage format. To roll back, reinstall the previous application and restore the library backup created before migration. Reinstalling the app alone does not reverse the storage conversion.
+The built-in document styles are consolidated into yuluo. Custom CSS files remain available; resetting a yuluo override preserves it as a separately selectable custom stylesheet.
+
+To roll back, reinstall the previous application and restore the complete library backup created before upgrading. Reinstalling the app alone does not reverse filename, storage, or preference changes.
