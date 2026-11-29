@@ -33,14 +33,14 @@ Mory 是一款原生 macOS 写作应用，支持 Markdown、MDX 和飞书/Lark D
 
 ## 快速开始
 
-根据 Mac 的芯片下载 **Mory 0.0.3**：
+根据 Mac 的芯片下载 **Mory 0.0.4**：
 
 | Mac 类型 | 安装包 |
 | --- | --- |
-| Apple Silicon（M 系列） | [macOS arm64](https://github.com/yuluo-yx/mory/releases/download/v0.0.3/mory-0.0.3-macos-arm64.dmg) |
-| Intel（x86_64） | [macOS amd64](https://github.com/yuluo-yx/mory/releases/download/v0.0.3/mory-0.0.3-macos-amd64.dmg) |
+| Apple Silicon（M 系列） | [macOS arm64](https://github.com/yuluo-yx/mory/releases/download/v0.0.4/mory-0.0.4-macos-arm64.dmg) |
+| Intel（x86_64） | [macOS amd64](https://github.com/yuluo-yx/mory/releases/download/v0.0.4/mory-0.0.4-macos-amd64.dmg) |
 
-[发布说明](https://github.com/yuluo-yx/mory/releases/tag/v0.0.3) · [SHA-256 校验和](https://github.com/yuluo-yx/mory/releases/download/v0.0.3/SHA256SUMS)。打开 DMG，将 Mory 拖入“应用程序”。安装包使用 ad-hoc 签名，尚未经过 Apple 公证；如果 macOS 拦截首次启动，可在 **系统设置 → 隐私与安全性** 中确认“仍要打开”。
+[发布说明](https://github.com/yuluo-yx/mory/releases/tag/v0.0.4) · [SHA-256 校验和](https://github.com/yuluo-yx/mory/releases/download/v0.0.4/SHA256SUMS)。打开 DMG，将 Mory 拖入“应用程序”。安装包使用 ad-hoc 签名，尚未经过 Apple 公证；如果 macOS 拦截首次启动，可在 **系统设置 → 隐私与安全性** 中确认“仍要打开”。
 
 打开 Mory 即可创建本地文档库。字体及美术资源声明见 [THIRD_PARTY.md](THIRD_PARTY.md)。
 

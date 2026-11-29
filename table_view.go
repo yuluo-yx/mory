@@ -64,13 +64,14 @@ func (a *app) tableGrid(c *ui.Context, surface ui.Element, n *blocks.Node, table
 			rowOffset := 0
 			if !readOnly {
 				rowOffset = 1
-				a.tableCornerControl(c, n, table).ColumnStart(1).RowStart(1).Width(12).Height(12).Margin(0, 12, 8, 0)
+				a.tableCornerControl(c, n, table).ColumnStart(1).RowStart(1).Width(12).Height(12).Margin(0, 12, 8, 0).Sticky().Left(0).ZIndex(4).Background(c.Theme().Background)
 				for col := range table.Widths {
 					strip := ui.Box(c.Key(fmt.Sprintf("column-%d", col))).ColumnStart(col + 2).RowStart(1).Height(tableColumnHandleHeight).ZIndex(3)
 					strip.Children(func() { a.tableColumnControls(c, n, table, col, selection) })
 				}
 				for row := 0; row < table.Rows; row++ {
-					strip := ui.Box(c.Key(fmt.Sprintf("row-%d", row))).ColumnStart(1).RowStart(row + 2).ZIndex(2)
+					// Keep row selection reachable while wide tables scroll horizontally.
+					strip := ui.Box(c.Key(fmt.Sprintf("row-%d", row))).ColumnStart(1).RowStart(row + 2).ZIndex(2).Sticky().Left(0).Background(c.Theme().Background)
 					strip.Children(func() { a.tableRowControls(c, n, table, row, selection) })
 				}
 			}

@@ -33,14 +33,14 @@ Open **Help → Open welcome guide** for the editor tour, or read the [English g
 
 ## Get started
 
-Download **Mory 0.0.3** for your Mac:
+Download **Mory 0.0.4** for your Mac:
 
 | Mac | Installer |
 | --- | --- |
-| Apple Silicon (M-series) | [macOS arm64](https://github.com/yuluo-yx/mory/releases/download/v0.0.3/mory-0.0.3-macos-arm64.dmg) |
-| Intel (x86_64) | [macOS amd64](https://github.com/yuluo-yx/mory/releases/download/v0.0.3/mory-0.0.3-macos-amd64.dmg) |
+| Apple Silicon (M-series) | [macOS arm64](https://github.com/yuluo-yx/mory/releases/download/v0.0.4/mory-0.0.4-macos-arm64.dmg) |
+| Intel (x86_64) | [macOS amd64](https://github.com/yuluo-yx/mory/releases/download/v0.0.4/mory-0.0.4-macos-amd64.dmg) |
 
-[Release notes](https://github.com/yuluo-yx/mory/releases/tag/v0.0.3) · [SHA-256 checksums](https://github.com/yuluo-yx/mory/releases/download/v0.0.3/SHA256SUMS). Open the DMG and drag Mory to Applications. Packages are ad-hoc signed and not notarized by Apple; if macOS blocks the first launch, confirm **Open Anyway** in **System Settings → Privacy & Security**.
+[Release notes](https://github.com/yuluo-yx/mory/releases/tag/v0.0.4) · [SHA-256 checksums](https://github.com/yuluo-yx/mory/releases/download/v0.0.4/SHA256SUMS). Open the DMG and drag Mory to Applications. Packages are ad-hoc signed and not notarized by Apple; if macOS blocks the first launch, confirm **Open Anyway** in **System Settings → Privacy & Security**.
 
 Open Mory to create a local library. Font and artwork notices are in [THIRD_PARTY.md](THIRD_PARTY.md).
 

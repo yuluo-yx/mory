@@ -135,7 +135,15 @@ def exercise_tables(call, nodes, act, key, root, fixtures):
     source = save(title)
     assert "<u>A</u>lpha" in source, source
     key("Cmd+Z")
-    pointer(control("Select row 2"))
+    # Row selection must stay reachable after caret scrolling to later columns,
+    # including narrow windows with both sidebar and outline visible.
+    row_selector = control("Select row 2")
+    viewport = control("Table viewport")["bounds"]
+    bounds = row_selector["bounds"]
+    assert "offscreen" not in row_selector.get("states", []), row_selector
+    assert viewport["x"] <= bounds["x"] and bounds["x"]+bounds["width"] <= viewport["x"]+viewport["width"], (bounds, viewport)
+    pointer(row_selector)
+    control("Cell background")
     key("Cmd+B")
     pointer(control("Cell background"))
     pointer(control("light-green"))
