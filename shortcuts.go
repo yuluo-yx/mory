@@ -58,16 +58,8 @@ func (a *app) actions() []shortcut {
 		{"Settings", "Cmd+,", func() { a.settingsOpen = true }},
 		{"Shortcuts", "", func() { a.helpOpen = true }},
 		{"Cycle editor mode", "Cmd+/", a.cycleEditorMode},
-		{"Find", "Cmd+F", func() {
-			if a.current != nil {
-				a.findOpen = true
-			}
-		}},
-		{"Replace", "Cmd+Alt+F", func() {
-			if a.current != nil {
-				a.findOpen = true
-			}
-		}},
+		{"Find", "Cmd+F", a.openFind},
+		{"Replace", "Cmd+Alt+F", a.openFind},
 		{"Write mode", "Cmd+Alt+1", func() { a.changeMode("Write") }},
 		{"Read mode", "Cmd+Alt+2", func() { a.changeMode("Read") }},
 		{"Source mode", "Cmd+Alt+3", func() { a.changeMode("Source") }},

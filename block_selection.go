@@ -1,11 +1,8 @@
 package main
 
 import (
-	"strings"
-
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/richtext"
 	"github.com/yuluo-yx/mory/internal/blocks"
 )
 
@@ -199,95 +196,5 @@ func (a *app) focusBlock(id string, offset int) {
 			}
 			break
 		}
-	}
-}
-
-func (a *app) findStructured() {
-	s := a.blockEditor
-	var texts []*blocks.Node
-	s.doc.Root.Walk(func(n *blocks.Node) {
-		if blocks.IsText(n) && n.Kind != "title" {
-			texts = append(texts, n)
-		}
-	})
-	start := 0
-	for i, n := range texts {
-		if n.ID == s.active {
-			start = i
-			break
-		}
-	}
-	for step := 0; step <= len(texts); step++ {
-		if len(texts) == 0 {
-			break
-		}
-		n := texts[(start+step)%len(texts)]
-		f := a.blockField(n, a.documentColor)
-		from := 0
-		if step == 0 {
-			_, from = f.doc.Selection()
-		}
-		runes := []rune(f.doc.Text().String())
-		from = min(from, len(runes))
-		tail := string(runes[from:])
-		index := strings.Index(tail, a.findText)
-		if index >= 0 {
-			offset := from + len([]rune(tail[:index]))
-			a.focusBlock(n.ID, offset)
-			f.doc.SetSelection(offset, offset+len([]rune(a.findText)))
-			s.focus = ""
-			a.doc = f.doc
-			return
-		}
-	}
-	a.status = "No matches"
-}
-
-func (a *app) replaceAll() {
-	if a.current == nil || a.findText == "" {
-		return
-	}
-	if a.structured() {
-		s := a.blockEditor
-		a.captureBlocks()
-		a.fail(s.doc.Transaction(func() error {
-			var ids []string
-			s.doc.Root.Walk(func(n *blocks.Node) {
-				if n.Kind == "#text" && strings.Contains(n.Text, a.findText) {
-					ids = append(ids, n.ID)
-				}
-			})
-			for _, id := range ids {
-				if err := s.doc.Transform(id, func(n *blocks.Node) { n.Text = strings.ReplaceAll(n.Text, a.findText, a.replaceText) }); err != nil {
-					return err
-				}
-			}
-			return nil
-		}))
-		s.fields = map[string]*blockField{}
-		a.captureBlocks()
-	} else {
-		text := a.doc.Text().String()
-		var matches []int
-		for offset, runeOffset := 0, 0; offset < len(text); {
-			index := strings.Index(text[offset:], a.findText)
-			if index < 0 {
-				break
-			}
-			runeOffset += len([]rune(text[offset : offset+index]))
-			matches = append(matches, runeOffset)
-			offset += index + len(a.findText)
-			runeOffset += len([]rune(a.findText))
-		}
-		// Replace original matches backwards in one undo step. Replacement text
-		// may contain the query and must never become another match in this edit.
-		a.doc.Edit(func(edit *richtext.Edit) {
-			length := len([]rune(a.findText))
-			for index := len(matches) - 1; index >= 0; index-- {
-				start := matches[index]
-				edit.ReplaceString(start, start+length, a.replaceText, edit.Text().AttributesAt(start))
-			}
-		})
-		a.capture()
 	}
 }

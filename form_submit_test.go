@@ -247,15 +247,19 @@ func TestFindReplaceEnterAndMultilineEquation(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 900)
 	click(t, tt, "Find text")
 	tt.Type("one")
-	tt.Key(0, ui.KeyEnter)
 	start, end := a.doc.Selection()
 	if start != 0 || end != 3 {
+		t.Fatal("Typing did not select the first match", start, end)
+	}
+	tt.Key(0, ui.KeyEnter)
+	start, end = a.doc.Selection()
+	if start != 4 || end != 7 {
 		t.Fatal("Enter did not find next match", start, end)
 	}
 	click(t, tt, "Replace text")
 	tt.Type("two")
 	tt.Key(0, ui.KeyEnter)
-	if a.doc.Text().String() != "two one" {
+	if a.doc.Text().String() != "one two" {
 		t.Fatal("Enter did not replace selected match", a.doc.Text().String())
 	}
 	a, tt = xmlApp(t, `<latex display="true">x</latex>`)

@@ -223,7 +223,7 @@ func (a *app) sidebar(c *ui.Context) ui.Element {
 					ui.Icon(c, iconPlus()).Width(13).Height(13).TextColor(t.TextMuted)
 				})
 				if btnNote.Clicked() {
-					a.createNote("", "")
+					a.createNoteInFolder("", "", "")
 				}
 			})
 		})
@@ -352,8 +352,7 @@ func (a *app) treeFolder(c *ui.Context, folder string, depth int, seen map[strin
 					ui.Icon(c, iconPlus()).Width(12).Height(12).TextColor(t.TextMuted)
 				})
 				if btnAdd.Clicked() {
-					a.folder = folder
-					a.createNote("", "")
+					a.createNoteInFolder("", "", folder)
 				}
 
 				btnMoreFolder := ghostButton(c.Key("more-f-"+folder), "").Tooltip(a.tr("Folder")).Padding(2, 3).Radius(4)
@@ -362,8 +361,7 @@ func (a *app) treeFolder(c *ui.Context, folder string, depth int, seen map[strin
 				})
 				btnMoreFolder.PopoverMenuButton(func(m *ui.Menu) {
 					if m.Item(a.tr("New note")).Chosen() {
-						a.folder = folder
-						a.createNote("", "")
+						a.createNoteInFolder("", "", folder)
 					}
 					if m.Item(a.tr("New folder")).Chosen() {
 						a.folderFrom = ""
@@ -389,8 +387,7 @@ func (a *app) treeFolder(c *ui.Context, folder string, depth int, seen map[strin
 
 	btnFolder.PopoverMenu(func(m *ui.Menu) {
 		if m.Item(a.tr("New note")).Chosen() {
-			a.folder = folder
-			a.createNote("", "")
+			a.createNoteInFolder("", "", folder)
 		}
 		if m.Item(a.tr("Edit folder…")).Chosen() {
 			a.folderFrom = folder
@@ -1372,68 +1369,4 @@ func pText(p richtext.Paragraph) string {
 		b.WriteString(r.Text)
 	}
 	return b.String()
-}
-
-func (a *app) findBar(c *ui.Context) {
-	ui.Row(c).Padding(8, 28).Gap(8).Children(func() {
-		find := formSubmitted(ui.TextInput(c, &a.findText).Label(a.tr("Find text")).Placeholder(a.tr("Find…")).Width(180))
-		replace := formSubmitted(ui.TextInput(c, &a.replaceText).Label(a.tr("Replace text")).Placeholder(a.tr("Replace with…")).Width(180))
-		if ui.Button(c, a.tr("Next")).Clicked() || find {
-			a.findNext()
-		}
-		if ui.Button(c, a.tr("Replace")).Clicked() || replace {
-			anchor, caret := a.doc.Selection()
-			start, end := min(anchor, caret), max(anchor, caret)
-			r := []rune(a.doc.Text().String())
-			if start < end && string(r[start:end]) == a.findText {
-				a.doc.InsertText(a.replaceText)
-				a.capture()
-			}
-			a.findNext()
-		}
-		if ghostButton(c, "×").Label(a.tr("Close find")).Clicked() {
-			a.findOpen = false
-			if a.structured() {
-				session := a.blockEditor
-				if session.doc.Find(session.active) != nil {
-					_, caret := a.doc.Selection()
-					a.focusBlock(session.active, caret)
-				} else {
-					a.focusAfterBlockRemoval(0)
-				}
-			} else {
-				a.richEditor.Focus(c)
-			}
-		}
-		if ui.Button(c, a.tr("Replace all")).Clicked() {
-			a.replaceAll()
-		}
-	})
-}
-
-func (a *app) findNext() {
-	if a.findText == "" {
-		return
-	}
-	if a.structured() {
-		a.findStructured()
-		return
-	}
-	text := a.doc.Text().String()
-	_, caret := a.doc.Selection()
-	r := []rune(text)
-	start := min(caret, len(r))
-	part := string(r[start:])
-	offset := strings.Index(part, a.findText)
-	if offset < 0 {
-		start = 0
-		part = text
-		offset = strings.Index(text, a.findText)
-	}
-	if offset >= 0 {
-		pos := start + len([]rune(part[:offset]))
-		a.doc.SetSelection(pos, pos+len([]rune(a.findText)))
-	} else {
-		a.status = "No matches"
-	}
 }

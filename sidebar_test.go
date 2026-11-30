@@ -72,6 +72,97 @@ func TestSidebarHoverKeepsLayoutStable(t *testing.T) {
 	}
 }
 
+func TestSidebarNewNoteCreatesAtRoot(t *testing.T) {
+	for _, state := range []string{"folder", "note", "child"} {
+		t.Run(state, func(t *testing.T) {
+			a := testApp(t)
+			a.folder = "Work/Project"
+			a.createNote("Original", "Existing note")
+			previous := a.current
+			if state == "child" {
+				a.createChildNote(previous)
+				previous = a.current
+			}
+			previousSource := previous.Source
+			if state == "folder" {
+				a.home("All notes")
+			}
+			tt := ui.NewTester(a.view, 1000, 620)
+			if state == "folder" {
+				click(t, tt, "Folder Work/Project")
+			} else {
+				a.doc.InsertText("Pending ")
+			}
+			if a.folder != "Work/Project" {
+				t.Fatalf("missing folder context: %q", a.folder)
+			}
+			count := len(a.lib.Notes)
+			// 顶部入口先于文件夹按钮出现，必须忽略当前文件夹和父笔记。
+			click(t, tt, "New note")
+			if a.current == nil || a.current == previous || a.current.Folder != "" || a.current.Parent != "" || a.folder != "" || len(a.lib.Notes) != count+1 {
+				t.Fatalf("header action did not create a root note: current=%+v folder=%q", a.current, a.folder)
+			}
+			reopened, err := library.Open(a.lib.Dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			created := reopened.Get(a.current.ID)
+			if created == nil || created.Folder != "" || created.Parent != "" {
+				t.Fatalf("root note was not persisted: %+v", created)
+			}
+			if state != "folder" && reopened.Get(previous.ID).Source != "Pending "+previousSource {
+				t.Fatal("creating a root note lost pending edits")
+			}
+		})
+	}
+}
+
+func TestNewNoteShortcutKeepsFolderContext(t *testing.T) {
+	for _, folder := range []string{"", "Work", "Work/Project"} {
+		t.Run("folder="+folder, func(t *testing.T) {
+			a := testApp(t)
+			a.folder = folder
+			a.createNote("Original", "Existing note")
+			previous := a.current
+			tt := ui.NewTester(a.view, 1000, 620)
+			tt.Key(ui.Cmd, ui.KeyN)
+			if a.current == nil || a.current == previous || a.current.Folder != folder || a.current.Parent != "" || a.folder != folder {
+				t.Fatalf("shortcut lost folder context: current=%+v folder=%q", a.current, a.folder)
+			}
+		})
+	}
+}
+
+func TestCreateNoteInFolderKeepsContextWhenSaveFails(t *testing.T) {
+	a := testApp(t)
+	a.folder = "Work"
+	a.createNote("Original", "Existing note")
+	previous := a.current
+	previous.External = filepath.Join(t.TempDir(), "missing.md")
+	a.doc.InsertText("Pending ")
+	count := len(a.lib.Notes)
+	a.createNoteInFolder("", "", "")
+	if a.current != previous || a.folder != "Work" || len(a.lib.Notes) != count || !a.dirty || !a.saveFailed {
+		t.Fatal("failed save changed navigation or created a note")
+	}
+}
+
+func TestCreateNoteInFolderKeepsContextWhenCreateFails(t *testing.T) {
+	a := testApp(t)
+	a.folder = "Work"
+	count := len(a.lib.Notes)
+	// 用普通文件阻断笔记目录，验证创建失败不会提前切换导航目标。
+	blocked := filepath.Join(t.TempDir(), "blocked")
+	if err := os.WriteFile(blocked, []byte("not a directory"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	a.lib.Dir = blocked
+	a.createNoteInFolder("", "", "")
+	if a.current != nil || a.folder != "Work" || len(a.lib.Notes) != count || a.problem == "" {
+		t.Fatal("failed creation changed navigation or created a note")
+	}
+}
+
 func TestSidebarActionsKeepTheirTargets(t *testing.T) {
 	a := testApp(t)
 	a.lib.Settings.Folders = []string{"Work"}
@@ -105,6 +196,7 @@ func TestSidebarActionsKeepTheirTargets(t *testing.T) {
 		t.Fatal("hover action created a child under the wrong document")
 	}
 	a.home("All notes")
+	a.folder = "Personal"
 	tt.Frame()
 	folderRow, _ := tt.Find("Folder Work")
 	tt.Move(folderRow.X+50, folderRow.Y+folderRow.H/2)

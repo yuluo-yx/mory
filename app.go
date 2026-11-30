@@ -116,6 +116,7 @@ type app struct {
 	showToolbar                                                                     bool
 	settingsOpen, pluginsOpen, insertOpen, linkOpen, helpOpen, findOpen, exportOpen bool
 	linkURL, findText, replaceText                                                  string
+	findState                                                                       documentFindState
 	linkHover                                                                       linkHoverState
 	renameOpen, moveOpen, deleteOpen, iconPickerOpen                                bool
 	renameTitle, moveFolder, moveParent                                             string
@@ -505,6 +506,11 @@ func (a *app) markdownSource() string {
 }
 
 func (a *app) createNote(source, title string) {
+	a.createNoteInFolder(source, title, a.folder)
+}
+
+// 显式入口指定目标文件夹；快捷键通过 createNote 保留当前上下文。
+func (a *app) createNoteInFolder(source, title, folder string) {
 	if !a.save() {
 		return
 	}
@@ -512,7 +518,8 @@ func (a *app) createNote(source, title string) {
 	if a.fail(err) {
 		return
 	}
-	n.Folder = a.folder
+	n.Folder = folder
+	a.folder = folder
 	a.openNote(n)
 }
 

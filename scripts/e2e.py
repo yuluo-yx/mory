@@ -20,6 +20,7 @@ from editor_e2e import exercise_editor
 from clipboard_e2e import exercise_clipboard, exercise_attachments
 from workspace_e2e import exercise_workspace
 from writing_e2e import exercise_writing
+from find_e2e import exercise_find
 from table_e2e import exercise_tables
 from export_e2e import exercise_export
 from library_records import note_paths, read_note
@@ -209,6 +210,8 @@ def exercise(binary, root, suite="all"):
             exercise_workspace(call, nodes, act, key, root, restart)
         if suite in {"all", "writing"}:
             exercise_writing(call, nodes, act, key, root, fixtures)
+        if suite in {"all", "find"}:
+            exercise_find(call, nodes, act, key, root, fixtures)
         if suite == "editor":
             exercise_editor(call, nodes, act, key, root, fixtures, native_space)
         if suite in {"all", "table"}:
@@ -588,10 +591,10 @@ def exercise(binary, root, suite="all"):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
-    parser.add_argument("--suite", choices=["all", "workspace", "writing", "editor", "table", "attachment", "export"], default="all")
+    parser.add_argument("--suite", choices=["all", "workspace", "writing", "find", "editor", "table", "attachment", "export"], default="all")
     args = parser.parse_args()
     binary = args.binary.resolve()
-    output = Path(".test-output")
-    output.mkdir(exist_ok=True)
+    output = Path(".cache/find-regression" if args.suite == "find" else ".test-output")
+    output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="e2e-", dir=output) as folder:
         exercise(binary, Path(folder).resolve(), args.suite)

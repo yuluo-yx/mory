@@ -127,6 +127,7 @@ func (a *app) richDocumentEditor(c *ui.Context) {
 			Label: a.tr("Document editor"), Placeholder: placeholder, Font: font,
 			OnLink: a.openLink, OnLinkCommand: func() { a.linkURL = doc.Formatting().Link; a.linkOpen = true },
 			Theme: richTheme,
+			Spans: a.findSpans(doc, ""), SpansVersion: a.findState.epoch,
 			Space: func(paragraph int) float32 {
 				if paragraph == 0 {
 					return a.pageHeaderSpace()
@@ -153,9 +154,10 @@ func (a *app) richDocumentEditor(c *ui.Context) {
 			},
 		}).Bind(&a.richEditor).Fill().MinHeight(0).
 			Border(0, ui.Transparent).Background(ui.Transparent).Radius(0).FocusRing(false)
-		if a.modeCycleFocus {
+		if a.modeCycleFocus || a.findState.bodyFocus {
 			ed.Focus()
 			a.modeCycleFocus = false
+			a.findState.bodyFocus = false
 		}
 		a.hoverDocumentLink(c, ed, doc, font, richTheme, documentScrollGutter)
 		if a.bodyFocus {

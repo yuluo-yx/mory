@@ -840,6 +840,7 @@ func (a *app) blockText(c *ui.Context, n *blocks.Node, readOnly bool) {
 	}
 	ed := richtext.EditorBase(c.Key("text"), field.doc, richtext.EditorOptions{
 		Label: "Block text " + n.ID, ReadOnly: readOnly, Font: font, Theme: richTheme, NoScrollbar: true,
+		Spans: a.findSpans(field.doc, n.ID), SpansVersion: a.findState.epoch,
 		OnLink: a.openLink, OnLinkCommand: func() { a.doc = field.doc; a.linkURL = field.doc.Formatting().Link; a.linkOpen = true },
 		Menu: func(m *ui.Menu) {
 			m.EditItems()
