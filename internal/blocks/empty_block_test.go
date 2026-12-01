@@ -48,6 +48,50 @@ func TestEmptyBlockMarkdownRoundTrip(t *testing.T) {
 	}
 }
 
+func TestEditedEmptyMarkdownDocumentHasNoPlaceholder(t *testing.T) {
+	for _, tc := range []struct {
+		name, xml, want string
+	}{
+		{"single", `<p/>`, ""},
+		{"empty text", `<p></p>`, ""},
+		{"multiple", `<p/><p/>`, "<p/>\n\n<p/>\n\n"},
+		{"indented", `<p indent="1"/>`, "<p indent=\"1\"/>\n\n"},
+		{"attachment", `<p><img href="image.png"/></p>`, "![](image.png)\n\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d, err := Parse("Original", "markdown")
+			if err != nil {
+				t.Fatal(err)
+			}
+			replacement, err := ParseXML(tc.xml)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := d.Splice(d.Root.ID, 0, len(d.Root.Children), replacement.Children...); err != nil {
+				t.Fatal(err)
+			}
+			if got := d.Source(); got != tc.want {
+				t.Fatalf("source=%q, want %q", got, tc.want)
+			}
+			if !d.Undo() || d.Source() != "Original" || !d.Redo() || d.Source() != tc.want {
+				t.Fatal("empty document normalization broke undo/redo")
+			}
+		})
+	}
+	for _, format := range []string{"markdown", "xml"} {
+		d, err := Parse("<p/>", format)
+		if err != nil || d.Source() != "<p/>" {
+			t.Fatal("opening an existing document rewrote its source", err)
+		}
+		if err := d.Transform(d.Root.Children[0].ID, func(n *Node) { n.Children = []*Node{Text("")} }); err != nil {
+			t.Fatal(err)
+		}
+		if format == "xml" && d.Source() != "<p></p>" || format == "markdown" && d.Source() != "" {
+			t.Fatalf("empty paragraph normalization ignored document format: %q", d.Source())
+		}
+	}
+}
+
 func TestEmptyMarkdownContainerOwnsItsMarker(t *testing.T) {
 	for _, marker := range []string{">", "> ", ">\n>", "  >", "-", "1."} {
 		for _, suffix := range []string{"", "\n", "\r\n\r\nFollowing"} {

@@ -374,6 +374,26 @@ func (d *Document) Source() string {
 	if d.Format == "xml" {
 		return d.Root.XML()
 	}
+	// A lone unstyled empty paragraph represents an empty document. Multiple
+	// empty paragraphs still need their XML placeholders to preserve spacing.
+	var empty *Node
+	for _, n := range d.Root.Children {
+		if n.Kind == "#raw" && strings.TrimSpace(n.Text) == "" {
+			continue
+		}
+		if empty != nil || n.Kind != "p" || len(n.Attrs) != 0 || n.Text != "" {
+			return d.Root.Markdown()
+		}
+		for _, child := range n.Children {
+			if child.Kind != "#text" || child.Text != "" || len(child.Attrs) != 0 || len(child.Children) != 0 {
+				return d.Root.Markdown()
+			}
+		}
+		empty = n
+	}
+	if empty != nil {
+		return ""
+	}
 	return d.Root.Markdown()
 }
 func (d *Document) Find(id string) *Node {

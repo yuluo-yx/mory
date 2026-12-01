@@ -99,6 +99,9 @@ func TestHeadingActionsStaySeparateFromFolding(t *testing.T) {
 	if !ok || handle.X+handle.W > fold.X && fold.X+fold.W > handle.X {
 		t.Fatalf("heading actions overlap folding: handle=%+v fold=%+v", handle, fold)
 	}
+	if fold.X < r.X+r.W || handle.X+handle.W > r.X {
+		t.Fatalf("heading controls escaped the gutter or overlap text: text=%+v handle=%+v fold=%+v", r, handle, fold)
+	}
 	if err := tt.RightClick("Block actions h1"); err != nil {
 		t.Fatal(err)
 	}

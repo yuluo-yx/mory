@@ -224,10 +224,10 @@ func FromRich(text richtext.Text, original *Node) []*Node {
 	if len(nodes) == 0 {
 		nodes = []*Node{Paragraph("")}
 	}
-	// Nested paragraphs/lists belong to the original block, not its inline text.
+	// Nested blocks and unrendered source are not editable inline text; preserve both.
 	if original != nil {
 		for _, c := range original.Children {
-			if IsBlock(c) {
+			if IsBlock(c) || c.Kind == "#raw" {
 				nodes[len(nodes)-1].Children = append(nodes[len(nodes)-1].Children, c.Clone())
 			}
 		}

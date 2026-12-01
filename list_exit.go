@@ -15,7 +15,7 @@ func (a *app) exitEmptyList(id string) bool {
 	}
 	item := session.doc.Find(id)
 	field := session.fields[id]
-	if item == nil || item.Kind != "li" && item.Kind != "checkbox" || field == nil || field.doc == nil || field.doc.Text().Len() != 0 || len(blocks.Visible(item.Children)) != 0 {
+	if item == nil || item.Kind != "li" && item.Kind != "checkbox" || field == nil || field.doc == nil || field.doc.Text().Len() != 0 || len(blocks.Visible(item.Children)) != 0 || hasOpaqueBlockContent(item) {
 		return false
 	}
 	a.captureBlocks()
@@ -30,20 +30,27 @@ func (a *app) exitEmptyList(id string) bool {
 	paragraph := blocks.New("p")
 	paragraph.ID = id
 	var replacement []*blocks.Node
-	if index > 0 {
+	beforeNodes, afterNodes := list.Children[:index], list.Children[index+1:]
+	beforeItems := len(blocks.Visible(beforeNodes))
+	if beforeItems > 0 {
 		before := list.Clone()
 		before.Children = before.Children[:index]
 		replacement = append(replacement, before)
+	} else {
+		// Preserve raw whitespace and comments without leaving an empty list container.
+		replacement = append(replacement, beforeNodes...)
 	}
 	replacement = append(replacement, paragraph)
-	if index+1 < len(list.Children) {
+	if len(blocks.Visible(afterNodes)) > 0 {
 		after := list.Clone()
 		after.ID = blocks.New(list.Kind).ID
 		after.Children = after.Children[index+1:]
 		if list.Kind == "ol" {
-			after.Set("start", strconv.Itoa(list.Int("start", 1)+index+1))
+			after.Set("start", strconv.Itoa(list.Int("start", 1)+beforeItems+1))
 		}
 		replacement = append(replacement, after)
+	} else {
+		replacement = append(replacement, afterNodes...)
 	}
 	if a.fail(session.doc.Splice(container.ID, position, 1, replacement...)) {
 		return true

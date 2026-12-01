@@ -164,6 +164,16 @@ func (a *app) promoteRichCode() bool {
 		return false
 	}
 	a.applyCodeFence(doc, code)
+	// Record the editor transition as a structural edit so the first conversion can be undone.
+	previous, err := blocks.Parse(a.current.Source, a.current.Format)
+	if a.fail(err) {
+		return false
+	}
+	if a.fail(previous.Splice(previous.Root.ID, 0, len(previous.Root.Children), s.doc.Root.Children...)) {
+		return false
+	}
+	s.doc = previous
+	s.version = previous.Version
 	_, caret := doc.Selection()
 	s.active, s.focus, s.focusAt = code.ID, code.ID, max(0, caret-start)
 	a.blockEditor = s

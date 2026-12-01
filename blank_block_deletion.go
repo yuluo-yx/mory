@@ -11,7 +11,7 @@ func blankTextBlock(n *blocks.Node) bool {
 	if n == nil || n.Kind != "p" && headingLevel(n) == 0 {
 		return false
 	}
-	return blocks.ToRich(n, blocks.RichOptions{}).Len() == 0 && len(blocks.Visible(n.Children)) == 0
+	return blocks.ToRich(n, blocks.RichOptions{}).Len() == 0 && len(blocks.Visible(n.Children)) == 0 && !hasOpaqueBlockContent(n)
 }
 
 // Lists share their outer paragraph boundary. Other containers, including table

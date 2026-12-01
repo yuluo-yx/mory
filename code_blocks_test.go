@@ -133,6 +133,50 @@ func TestCodeBlockToolbarAndInsertion(t *testing.T) {
 	}
 }
 
+func TestEmptyToolbarCodeDeletion(t *testing.T) {
+	for _, structured := range []bool{false, true} {
+		for _, key := range []ui.Key{ui.KeyBackspace, ui.KeyDelete} {
+			t.Run(fmt.Sprintf("structured=%t/key=%v", structured, key), func(t *testing.T) {
+				a := testApp(t)
+				a.createNote("", "Empty toolbar code")
+				if structured && !a.enableBlocks() {
+					t.Fatal(a.problem)
+				}
+				tt := ui.NewTester(a.view, 1280, 820)
+				title, _ := tt.Access("Document title")
+				for cycle := range 3 {
+					if cycle > 0 {
+						a.loadEditors()
+						tt.Frame()
+					}
+					click(t, tt, "Code block")
+					code := firstCodeBlock(t, a)
+					if strings.TrimSpace(code.Plain()) != "" {
+						t.Fatalf("cycle %d: empty code contains markup: %q", cycle, code.Plain())
+					}
+					tt.Key(0, key)
+					a.capture()
+					if a.doc.Text().String() != "" || a.doc.Formatting().Paragraph.Indent != 0 || a.codeBlockActive() {
+						t.Fatalf("cycle %d: deletion did not restore empty body: %q", cycle, a.current.Source)
+					}
+					body, ok := tt.Access("Block text " + code.ID)
+					if !ok || body.Bounds.X != title.Bounds.X {
+						t.Errorf("cycle %d: body moved away from title: body=%v title=%v", cycle, body.Bounds, title.Bounds)
+					}
+					if a.current.Source != "" {
+						t.Errorf("cycle %d: empty document retained markup: %q", cycle, a.current.Source)
+					}
+				}
+				tt.Type("Continue writing")
+				a.capture()
+				if strings.TrimSpace(a.current.Source) != "Continue writing" {
+					t.Fatalf("typing after deletion retained structure: %q", a.current.Source)
+				}
+			})
+		}
+	}
+}
+
 func TestInlineCodeTyping(t *testing.T) {
 	for _, structured := range []bool{false, true} {
 		for _, chunked := range []bool{false, true} {

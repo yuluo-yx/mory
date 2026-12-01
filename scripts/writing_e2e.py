@@ -1,4 +1,7 @@
 """Everyday writing sequences using the native editor's actual input path."""
+import base64
+import os
+from pathlib import Path
 import time
 
 from library_records import note_paths, read_note
@@ -207,6 +210,38 @@ def exercise_writing(call, nodes, act, key, root, fixtures):
     reopen(title)
     field("Back to prose")
     check("continue list / double Enter exits empty item / surrounding paragraphs preserved")
+
+    title = "Writing empty toolbar code"
+    imported(title, "")
+    for delete_key in ("Backspace", "Delete"):
+        pointer(control("Code block"))
+        code = control("Code editor")
+        assert not code.get("value", "").strip(), code
+        key("Cmd+Z")
+        field("")
+        assert saved(title)["source"] == "", "Toolbar conversion could not be undone"
+        key("Cmd+Shift+Z")
+        control("Code editor")
+        key(delete_key)
+        body = field("")
+        assert call("tree").get("focus") == body["id"], "Deleting code lost body focus"
+        assert abs(body["bounds"]["x"] - control("Document title")["bounds"]["x"]) < 1, body
+        assert saved(title)["source"] == "", "Deleting lone code left paragraph markup"
+        key("Cmd+Z")
+        control("Code editor")
+        key("Cmd+Shift+Z")
+        field("")
+        assert saved(title)["source"] == ""
+        reopen(title)
+    pointer(field(""))
+    type_text("Continue after code")
+    field("Continue after code")
+    assert saved(title)["source"].strip() == "Continue after code"
+    if image_dir := os.environ.get("MORY_TEST_IMAGES"):
+        image_path = Path(image_dir)
+        image_path.mkdir(parents=True, exist_ok=True)
+        (image_path / "empty-code-deletion.png").write_bytes(base64.b64decode(call("capture")["png"]))
+    check("empty toolbar code / delete / aligned body / no markup / undo / redo / reopen")
 
     title = "Writing source selection"
     source = "## Heading\n\nText before\n\n```go\nfmt.Println(\"hello\")\n```\n\nTail"

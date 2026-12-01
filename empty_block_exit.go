@@ -8,6 +8,16 @@ import (
 	"github.com/yuluo-yx/mory/internal/blocks"
 )
 
+// Hidden comments and processing instructions are content, not deletable whitespace.
+func hasOpaqueBlockContent(n *blocks.Node) bool {
+	for _, child := range n.Children {
+		if child.Kind == "#raw" && strings.TrimSpace(child.Text) != "" {
+			return true
+		}
+	}
+	return false
+}
+
 func isBlockDeleteKey(key ui.Key, mods ui.Modifiers) bool {
 	return mods == 0 && (key == ui.KeyBackspace || key == ui.KeyDelete)
 }
@@ -65,7 +75,7 @@ func (a *app) emptyBlockTarget(id string) *blocks.Node {
 		}
 		return n
 	}
-	if field.doc == nil || field.doc.Text().Len() != 0 || len(blocks.Visible(n.Children)) != 0 {
+	if field.doc == nil || field.doc.Text().Len() != 0 || len(blocks.Visible(n.Children)) != 0 || hasOpaqueBlockContent(n) {
 		return nil
 	}
 	if headingLevel(n) > 0 {

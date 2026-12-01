@@ -902,7 +902,8 @@ def exercise_editor(call, nodes, act, key, root, fixtures, native_space):
     pointer(heading, "pointerMove")
     handle, fold = control("Block actions h1"), control("Collapse section 万卡集群从开始到运行起来模型需要什么？")
     h, f = handle["bounds"], fold["bounds"]
-    assert f["x"] + f["width"] <= h["x"], "Fold control covers the heading action handle"
+    assert h["x"] + h["width"] <= heading["bounds"]["x"], "Action handle covers heading text"
+    assert f["x"] >= heading["bounds"]["x"] + heading["bounds"]["width"], "Fold control covers heading text"
     source = saved(title)["source"]
     pointer(fold)
     assert not any(n.get("value") == "Body stays here." for n in nodes()), "Fold left its body visible"

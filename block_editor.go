@@ -17,6 +17,11 @@ import (
 	"github.com/yuluo-yx/mory/internal/mathrender"
 )
 
+const (
+	blockHandleWidth float32 = 21
+	blockHandleGap   float32 = 6
+)
+
 type blockField struct {
 	doc     *richtext.Document
 	code    *editor.State
@@ -655,7 +660,12 @@ func (a *app) blockListView(c *ui.Context, readOnly bool) {
 			}
 		})
 	} else {
-		list.Margin(0, -documentScrollGutter, 0, -headingGutterWidth).Padding(a.pageHeaderSpace()+4, documentScrollGutter, 48, headingGutterWidth).TrackScroll(&a.pageScroll)
+		gutter := headingGutterWidth
+		if !readOnly && !s.foldPresentation {
+			// Place the handle and gap in the gutter so switching editors keeps body text aligned.
+			gutter += blockHandleWidth + blockHandleGap
+		}
+		list.Margin(0, -documentScrollGutter, 0, -gutter).Padding(a.pageHeaderSpace()+4, documentScrollGutter, 48, headingGutterWidth).TrackScroll(&a.pageScroll)
 	}
 	if !readOnly && !s.foldPresentation && s.chosen.Len() > 0 {
 		ui.Row(c).Gap(8).Padding(6).Children(func() {
@@ -678,10 +688,10 @@ func (a *app) blockNode(c *ui.Context, n *blocks.Node, readOnly bool, depth int)
 	}
 	s := a.blockEditor
 	t := c.Theme()
-	row := ui.Row(c.Key(n.ID)).FillWidth().MinWidth(0).AlignItems(ui.Start).Gap(6)
+	row := ui.Row(c.Key(n.ID)).FillWidth().MinWidth(0).AlignItems(ui.Start).Gap(blockHandleGap)
 	row.Children(func() {
 		if !readOnly && depth == 0 && !s.foldPresentation {
-			handle := ghostButton(c.Key("handle"), "⠿").Label(a.tr("Block actions ") + n.Kind).Tooltip(a.tr("Block actions ") + n.Kind).Padding(3).Width(21).Drag(blockDrag{n.ID})
+			handle := ghostButton(c.Key("handle"), "⠿").Label(a.tr("Block actions ") + n.Kind).Tooltip(a.tr("Block actions ") + n.Kind).Padding(3).Width(blockHandleWidth).Drag(blockDrag{n.ID})
 			if !row.Hovered() && !handle.Hovered() && !handle.Focused() && !s.chosen.Has(n.ID) {
 				handle.Opacity(0)
 			}
@@ -694,6 +704,9 @@ func (a *app) blockNode(c *ui.Context, n *blocks.Node, readOnly bool, depth int)
 			handle.PopoverMenu(func(m *ui.Menu) { a.blockMenu(m, n) })
 		}
 		body := ui.Column(c).Grow(1).MinWidth(0).Gap(5)
+		if !readOnly && depth == 0 && !s.foldPresentation && headingLevel(n) > 0 {
+			body.Padding(0, headingGutterWidth, 0, 0)
+		}
 		if color := n.Attr("background-color"); color != "" && n.Kind != "callout" && n.Kind != "table" {
 			body.Background(a.namedColor("background", color, ui.Transparent)).Padding(8).Radius(5)
 		}
@@ -769,12 +782,13 @@ func (a *app) blockNode(c *ui.Context, n *blocks.Node, readOnly bool, depth int)
 				font := a.writingFont(".page")
 				indent := a.docTheme.ListIndent(font)
 				gap := indent * 0.25
-				markerWidth, _ := ui.ShapeText(fmt.Sprintf("%d.", len(children)), font, 0).Size()
+				start := n.Int("start", 1)
+				markerWidth, _ := ui.ShapeText(fmt.Sprintf("%d.", start+len(children)-1), font, 0).Size()
 				for i, child := range children {
 					if n.Kind == "ol" && child.Kind == "li" {
 						// Reserve one marker column so wrapped text and multi-digit items align.
 						ui.Row(c).AlignItems(ui.Start).Padding(0, 0, 0, max(0, indent-markerWidth-gap)).Gap(gap).Children(func() {
-							ui.Textf(c, a.tr("%d."), i+1).Font(font.Family).FontSize(font.Size).LineHeight(font.LineHeight).Width(markerWidth).Shrink(0).TextAlign(ui.End).TextColor(t.Text)
+							ui.Textf(c, a.tr("%d."), start+i).Font(font.Family).FontSize(font.Size).LineHeight(font.LineHeight).Width(markerWidth).Shrink(0).TextAlign(ui.End).TextColor(t.Text)
 							ui.Column(c).Grow(1).MinWidth(0).Children(func() { a.blockNode(c, child, readOnly, depth+1) })
 						})
 					} else {
@@ -815,7 +829,13 @@ func (a *app) blockNode(c *ui.Context, n *blocks.Node, readOnly bool, depth int)
 					top = boxes[0].Top + max(0, min(boxes[0].Height, 40)-24)/2
 				}
 			}
-			button := a.headingToggle(c.Key("heading-toggle"), level, n.Plain(), s.headingFolded(n)).Absolute().Left(left).Top(top)
+			button := a.headingToggle(c.Key("heading-toggle"), level, n.Plain(), s.headingFolded(n)).Absolute().Top(top)
+			if !readOnly && !s.foldPresentation {
+				// The action handle already occupies the left gutter; fold from the reserved right edge.
+				button.Right(0)
+			} else {
+				button.Left(left)
+			}
 			if !row.Hovered() && !button.Hovered() && !button.Focused() && !s.headingFolded(n) {
 				button.Opacity(0)
 			}
