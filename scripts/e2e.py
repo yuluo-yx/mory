@@ -592,7 +592,7 @@ def exercise(binary, root, suite="all"):
                 # assertion fails; terminate only when graceful quit fails.
                 call("menu", path=["Mory", "Quit Mory"])
                 process.wait(timeout=10)
-            except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired):
+            except (OSError, RuntimeError, ValueError, AssertionError, subprocess.TimeoutExpired):
                 pass
         if channel:
             channel.close()

@@ -25,7 +25,9 @@ Mory is a native macOS writing app for Markdown, MDX, and Feishu/Lark DocxXML do
 - Headings, lists, tasks, tables, code, LaTeX, callouts, columns, images, attachments, and document links.
 - Static Docusaurus and MDX support. React components and JavaScript remain source text and are not executed.
 - Folder cards and document previews, nested notes, search, favorites, batch actions, and a resizable sidebar.
-- Full-width scrolling covers with an offline gallery and local uploads.
+- Full-width covers fixed above the scrolling document, with an offline gallery and local uploads.
+- Persistent toolbar visibility, startup restoration, and Markdown/MDX/DocxXML creation preferences.
+- Optional first-paragraph-to-title merging and automatic Chinese/Latin spacing in Write mode; selected-text web search with browser and search-engine preferences.
 - The **yuluo** theme, custom CSS, light and dark appearance, and English and Simplified Chinese UI.
 - Import files or folders; export Markdown, DocxXML, self-contained HTML, or PDF.
 
