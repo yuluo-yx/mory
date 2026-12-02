@@ -95,7 +95,7 @@ func (a *app) settingsPage(c *ui.Context) {
 				a.shortcutSettings(c)
 			} else {
 				// Each category keeps its own scroll position.
-				ui.Scroll(c.Key(a.settingsTab)).Grow(1).MinHeight(0).FillWidth().Children(func() { a.settingsContent(c) })
+				ui.Scroll(c.Key(a.settingsTab)).Label(a.tr("Settings rows")).Grow(1).MinHeight(0).FillWidth().Children(func() { a.settingsContent(c) })
 			}
 		})
 	})

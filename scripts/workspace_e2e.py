@@ -30,6 +30,26 @@ def exercise_workspace(call, nodes, act, key, root, restart):
             time.sleep(0.03)
 
     def control(label, role=None):
+        # Settings rows intentionally scroll on small displays. Locate the real
+        # scroll viewport rather than treating a partly visible row as clickable.
+        for _ in range(12):
+            tree = nodes()
+            target = next((node for node in tree if node.get("label") == label
+                           and (role is None or node.get("role") == role)), None)
+            pane = next((node for node in tree if node.get("label") in {"Settings rows", "设置列表"}), None)
+            if target is None or pane is None or label in {"Settings rows", "设置列表", "Settings content", "Settings section title"}:
+                break
+            box, viewport = target["bounds"], pane["bounds"]
+            if box["x"] < viewport["x"] or target.get("role", "").startswith("menuItem"):
+                break
+            top, bottom = viewport["y"] + 2, viewport["y"] + viewport["height"] - 2
+            if top <= box["y"] and box["y"] + box["height"] <= bottom:
+                break
+            dy = box["y"] + box["height"] - bottom
+            if box["y"] < top:
+                dy = box["y"] - top
+            call("input", events=[dict(type="wheel", x=viewport["x"] + viewport["width"] / 2,
+                                       y=viewport["y"] + viewport["height"] / 2, dy=dy, precise=True)])
         return wait("Missing control " + label, lambda tree: next((node for node in tree
                     if node.get("label") == label and (role is None or node.get("role") == role)
                     and "offscreen" not in node.get("states", [])), None))
