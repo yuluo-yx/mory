@@ -10,18 +10,6 @@ import (
 	"github.com/yuluo-yx/mory/internal/blocks"
 )
 
-// Text selection uses the ordinary formatting tools, even when the persistent
-// toolbar is hidden. Range selection has its own tools and never edits one cell
-// through the stale rich-text selection left behind it.
-func (a *app) tableTextSelected() bool {
-	s := a.blockEditor
-	if s == nil || a.doc == nil || s.tableSelection != "" || !s.insideTable(s.active) {
-		return false
-	}
-	anchor, caret := a.doc.Selection()
-	return anchor != caret
-}
-
 func (a *app) applyLink(url string) {
 	if n, _ := a.tableSelectedCells(); n != nil {
 		a.formatTableSelection(func(d *richtext.Document) { d.SetLink(url) })

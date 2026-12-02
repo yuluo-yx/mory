@@ -271,6 +271,7 @@ func TestThemesShortcutsAndDocumentControls(t *testing.T) {
 		}
 	}
 	click(t, tt, "Document actions")
+	click(t, tt, "Document details")
 	click(t, tt, "Document icon")
 	tt.Type("📘")
 	click(t, tt, "Document information")

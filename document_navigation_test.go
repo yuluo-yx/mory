@@ -122,7 +122,7 @@ func TestDocumentLocationTracksMoveRenameAndActions(t *testing.T) {
 		t.Fatal("right-aligned favorite button did not work")
 	}
 	click(t, tt, "Document actions")
-	click(t, tt, "Cancel")
+	tt.Key(0, ui.KeyEscape)
 	for _, mode := range []string{"Source", "Read", "Split", "Write"} {
 		click(t, tt, mode)
 		if a.mode != mode || a.current.Source != "Preserved body" {

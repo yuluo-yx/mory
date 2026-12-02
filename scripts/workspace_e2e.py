@@ -30,6 +30,26 @@ def exercise_workspace(call, nodes, act, key, root, restart):
             time.sleep(0.03)
 
     def control(label, role=None):
+        # Settings rows intentionally scroll on small displays. Locate the real
+        # scroll viewport rather than treating a partly visible row as clickable.
+        for _ in range(12):
+            tree = nodes()
+            target = next((node for node in tree if node.get("label") == label
+                           and (role is None or node.get("role") == role)), None)
+            pane = next((node for node in tree if node.get("label") in {"Settings rows", "设置列表"}), None)
+            if target is None or pane is None or label in {"Settings rows", "设置列表", "Settings content", "Settings section title"}:
+                break
+            box, viewport = target["bounds"], pane["bounds"]
+            if box["x"] < viewport["x"] or target.get("role", "").startswith("menuItem"):
+                break
+            top, bottom = viewport["y"] + 2, viewport["y"] + viewport["height"] - 2
+            if top <= box["y"] and box["y"] + box["height"] <= bottom:
+                break
+            dy = box["y"] + box["height"] - bottom
+            if box["y"] < top:
+                dy = box["y"] - top
+            call("input", events=[dict(type="wheel", x=viewport["x"] + viewport["width"] / 2,
+                                       y=viewport["y"] + viewport["height"] / 2, dy=dy, precise=True)])
         return wait("Missing control " + label, lambda tree: next((node for node in tree
                     if node.get("label") == label and (role is None or node.get("role") == role)
                     and "offscreen" not in node.get("states", [])), None))
@@ -41,6 +61,24 @@ def exercise_workspace(call, nodes, act, key, root, restart):
                     y=box["y"] + box["height"] / 2, **extra)
 
     def pointer(label, role=None, offset=None, **extra):
+        if label.startswith("Shortcut "):
+            # Partly clipped fields are not marked offscreen, but their centers
+            # can still fall outside the bindings viewport and miss pointer input.
+            for _ in range(12):
+                target = next((node for node in nodes() if node.get("label") == label
+                               and (role is None or node.get("role") == role)), None)
+                assert target is not None, "Missing shortcut control: " + label
+                pane = control("Shortcut bindings")["bounds"]
+                box = target["bounds"]
+                top, bottom = pane["y"] + 8, pane["y"] + pane["height"] - 8
+                if top <= box["y"] and box["y"] + box["height"] <= bottom:
+                    break
+                dy = box["y"] + box["height"] - bottom
+                if box["y"] < top:
+                    dy = box["y"] - top
+                call("input", events=[event(control("Shortcut bindings"), "wheel", dy=dy, precise=True)])
+            else:
+                raise AssertionError(f"Shortcut control remained clipped: {label}: {box}, viewport={pane}")
         call("input", events=[event(control(label, role), offset=offset, **extra)])
 
     def replace(label, text):
@@ -465,6 +503,29 @@ def exercise_workspace(call, nodes, act, key, root, restart):
     opened(child)
     assert control("Document editor").get("value") == "Child body survives restore"
     check("parent subtree trash / restore / hierarchy and exact content preserved")
+
+    # Hiding the toolbar reclaims native editor space and survives a restart.
+    before = snapshot()
+    title_before = control("Document title")["bounds"]
+    pointer("Settings")
+    pointer("Editor")
+    pointer("Show formatting toolbar")
+    assert settings().get("hideFormattingToolbar") is True
+    pointer("Back from settings")
+    assert not any(node.get("label") == "Paragraph style" for node in nodes())
+    title_after = control("Document title")["bounds"]
+    assert title_after["y"] < title_before["y"], (title_before, title_after)
+    restart()
+    pointer("Open " + child, offset=50)
+    opened(child)
+    assert not any(node.get("label") == "Paragraph style" for node in nodes())
+    assert settings().get("hideFormattingToolbar") is True
+    pointer("Document actions")
+    pointer("Show formatting toolbar")
+    control("Paragraph style")
+    assert not settings().get("hideFormattingToolbar", False)
+    assert snapshot() == before, "Toolbar preference modified document records"
+    check("toolbar setting / reclaimed writing space / restart persistence / menu restore / unchanged documents")
 
     # Check a settings round trip in both languages without altering documents.
     before = snapshot()

@@ -72,6 +72,8 @@ func (a *app) view(c *ui.Context) {
 			a.observeBlockSelectAll("", event)
 		}
 	})
+	// Refresh after editors and overlays have resolved their current focus.
+	defer a.refreshWebSearchMenu()
 	a.services = c.Services()
 	a.theme(c)
 	a.pollUpdates(c)
@@ -754,10 +756,10 @@ func (a *app) homeView(c *ui.Context) {
 				if !a.focus && !a.sidebarHidden {
 					width -= a.visibleSidebarWidth(width)
 				}
-				columns, height := homeGridGeometry(width - 76)
+				columns, _ := homeGridGeometry(width - 76)
 				ui.Grid(c).Columns(columns).Gap(24).Children(func() {
 					for _, folder := range folders {
-						a.folderCard(c, folder, false, height)
+						a.folderCard(c, folder, false, homeFolderHeight(width-76, columns))
 					}
 					for _, n := range notes {
 						a.noteCard(c, n, false)
@@ -1080,25 +1082,25 @@ func (a *app) editorView(c *ui.Context) {
 			btnActions.Children(func() {
 				ui.Icon(c, iconMore()).Width(15).Height(15).TextColor(t.TextMuted)
 			})
-			if btnActions.Clicked() {
-				a.openNoteActions(n)
-			}
+			a.documentActionsMenu(c, btnActions, n)
 		})
 	})
 
 	if a.current == nil {
 		return
 	}
-	if a.mode == "Write" && a.doc != nil {
+	if a.mode == "Write" && a.doc != nil && a.formattingToolbarVisible() {
 		if n, _ := a.tableSelectedCells(); n != nil {
 			a.tableSelectionToolbar(c)
-		} else if a.showToolbar || a.tableTextSelected() {
+		} else {
 			a.toolbar(c)
 		}
 	}
 	if a.findOpen && a.mode == "Write" {
 		a.findBar(c)
 	}
+	// The cover owns a fixed row; only the title and body share the scroll viewport.
+	a.documentCover(c)
 	// Dock changes take effect on the next frame, so a click cannot build the
 	// same outline list twice (first on the left, then again on the right).
 	outlineSide := a.outlineSide()
@@ -1259,12 +1261,8 @@ func (a *app) toolbar(c *ui.Context) {
 
 func (a *app) outlineView(c *ui.Context) {
 	t := c.Theme()
-	// Start beside the document title, below the cover and its action row.
-	top := float32(52)
-	if a.current != nil && a.current.Cover != "" && a.loadAssetBitmap(a.current.Cover) != nil {
-		top += documentCoverHeight + documentCoverBottomGap
-	}
-	top = max(16, top-a.pageHeaderOffset)
+	// The viewport already starts below the fixed cover; align with the title.
+	top := max(float32(16), 52-a.pageHeaderOffset)
 	ui.Column(c).Width(a.outlineWidth()).Shrink(0).MinHeight(0).Padding(top, 12, 16).Gap(4).Children(func() {
 		ui.Row(c).AlignItems(ui.Center).Gap(4).Children(func() {
 			ui.Text(c, a.tr("ON THIS PAGE")).FontSize(11).TextColor(t.TextMuted).Grow(1)

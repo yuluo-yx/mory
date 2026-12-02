@@ -113,11 +113,13 @@ type app struct {
 	slashPending                                                                    bool
 	slashOffset                                                                     int
 	plugins                                                                         []*plugins.Plugin
-	showToolbar                                                                     bool
 	settingsOpen, pluginsOpen, insertOpen, linkOpen, helpOpen, findOpen, exportOpen bool
 	linkURL, findText, replaceText                                                  string
 	findState                                                                       documentFindState
 	linkHover                                                                       linkHoverState
+	editingAssist                                                                   editingAssistState
+	webSearch                                                                       webSearchState
+	webSearchMenuItem                                                               *mygo.MenuItem
 	renameOpen, moveOpen, deleteOpen, iconPickerOpen                                bool
 	renameTitle, moveFolder, moveParent                                             string
 	target                                                                          *library.Note
@@ -206,7 +208,7 @@ func newApp(dir string) (*app, error) {
 	// Resolve legacy presets in memory; the next normal preferences save
 	// persists the selection without rewriting documents or custom styles.
 	l.Settings.Theme = doctheme.ResolveName(filepath.Join(l.Dir, "themes"), l.Settings.Theme)
-	a := &app{lib: l, section: "All notes", order: "Modified", mode: "Write", status: "All changes saved", outline: true, showToolbar: true, selected: map[string]bool{}, collapsedFolders: map[string]bool{}, collapsedNotes: map[string]bool{}}
+	a := &app{lib: l, section: "All notes", order: "Modified", mode: "Write", status: "All changes saved", outline: true, selected: map[string]bool{}, collapsedFolders: map[string]bool{}, collapsedNotes: map[string]bool{}}
 	a.restoreSidebarFolders()
 	a.recoveries, err = l.Recoveries()
 	if err != nil {
@@ -259,6 +261,7 @@ func (a *app) capture() {
 	a.applyInlineCodeInput()
 	a.applyHeadingNumberInput()
 	a.applyAutomaticHeading()
+	a.applyEditingAssist()
 	if a.structured() {
 		a.captureBlocks()
 		return
@@ -511,6 +514,10 @@ func (a *app) createNote(source, title string) {
 
 // 显式入口指定目标文件夹；快捷键通过 createNote 保留当前上下文。
 func (a *app) createNoteInFolder(source, title, folder string) {
+	if source == "" && title == "" {
+		a.createBlankNote(a.defaultNewNoteType(), folder, "")
+		return
+	}
 	if !a.save() {
 		return
 	}
@@ -524,16 +531,7 @@ func (a *app) createNoteInFolder(source, title, folder string) {
 }
 
 func (a *app) createChildNote(parent *library.Note) {
-	if !a.save() {
-		return
-	}
-	n, err := a.lib.Create("", "", "markdown")
-	if a.fail(err) {
-		return
-	}
-	n.Folder = parent.Folder
-	n.Parent = parent.ID
-	a.openNote(n)
+	a.createBlankNote(a.defaultNewNoteType(), parent.Folder, parent.ID)
 }
 
 func (a *app) home(section string) {

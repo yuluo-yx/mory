@@ -286,6 +286,7 @@ func (a *app) blockUndo(redo bool) {
 	} else {
 		s.doc.Undo()
 	}
+	a.syncBlockTitleMerges()
 	s.fields = map[string]*blockField{}
 	a.focusAfterBlockRemoval(0)
 	if node := s.doc.Find(active); node != nil && (blocks.IsText(node) || node.Kind == "pre") {
@@ -844,6 +845,7 @@ func (a *app) blockText(c *ui.Context, n *blocks.Node, readOnly bool) {
 		OnLink: a.openLink, OnLinkCommand: func() { a.doc = field.doc; a.linkURL = field.doc.Formatting().Link; a.linkOpen = true },
 		Menu: func(m *ui.Menu) {
 			m.EditItems()
+			a.webSearchMenu(m)
 			if table, cell := a.tableCell(n.ID); cell != nil && !readOnly {
 				m.Separator()
 				if m.Item(a.tr("Select row")).Chosen() {
@@ -860,6 +862,9 @@ func (a *app) blockText(c *ui.Context, n *blocks.Node, readOnly bool) {
 		OnKey: func(key ui.Key, mods ui.Modifiers) bool {
 			if readOnly {
 				return false
+			}
+			if key == ui.KeyBackspace && mods == 0 && a.backspaceToTitle(field.doc, n.ID) {
+				return true
 			}
 			// New fields created by a structural edit have no local undo stack.
 			// Route the native editor's defaults to the document-wide history.
@@ -980,7 +985,9 @@ func (a *app) blockText(c *ui.Context, n *blocks.Node, readOnly bool) {
 		}
 		s.focus = ""
 	}
+	a.bindWebSearchEditor(c, ed, field.doc, nil)
 	if !readOnly {
+		a.trackAutoSpace(field.doc)
 		if s.insideTable(n.ID) {
 			a.tableCellShortcuts(ed, n, field)
 		} else {
@@ -999,6 +1006,7 @@ func (a *app) blockText(c *ui.Context, n *blocks.Node, readOnly bool) {
 			return false
 		})
 		ed.ObserveInput(func(event ui.InputEvent) {
+			a.observeEditingAssist(field.doc, event)
 			if event.Kind == ui.InputPointerDown {
 				s.tableSelection = ""
 				a.trackTableCaret(n.ID)
@@ -1026,6 +1034,11 @@ func (a *app) blockText(c *ui.Context, n *blocks.Node, readOnly bool) {
 				return
 			}
 			if event.Key == ui.KeyBackspace && caret == 0 && event.Mods == 0 {
+				// Observers run before OnKey. Leave the first paragraph intact for
+				// the joint title/body transaction instead of merging into XML title.
+				if a.lib.Settings.BackspaceToTitle && a.firstBodyBlock() == n && n.Kind == "p" {
+					return
+				}
 				if a.queueBlankDeletion(n.ID, field, -1) {
 					return
 				}
@@ -1278,7 +1291,9 @@ func (a *app) blockCode(c *ui.Context, n *blocks.Node, readOnly bool) {
 		f.code.Theme = editor.DefaultTheme(c.Theme())
 	}
 	lines := strings.Count(f.code.Buffer.String(), "\n") + 1
+	f.code.ContextMenu = a.webSearchMenu
 	ed := editor.View(c.Key("code"), f.code).Height(float32(min(24, max(3, lines)))*22 + 12).FillWidth().Label(a.tr("Code editor"))
+	a.bindWebSearchEditor(c, ed, nil, f.code)
 	if a.modeCycleFocus && !readOnly && s.active == n.ID {
 		ed.Focus()
 		a.modeCycleFocus = false

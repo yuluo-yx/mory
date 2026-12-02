@@ -52,24 +52,33 @@ type Note struct {
 }
 
 type Settings struct {
-	History         HistorySettings   `json:"history,omitzero"`
-	Language        string            `json:"language,omitempty"`
-	OutlineSide     string            `json:"outlineSide,omitempty"`
-	OutlineFontSize float32           `json:"outlineFontSize,omitempty"`
-	PagePosition    string            `json:"pagePosition,omitempty"`
-	PageWidthMode   string            `json:"pageWidthMode,omitempty"`
-	PageWidth       int               `json:"pageWidth,omitempty"`
-	SidebarWidth    int               `json:"sidebarWidth,omitempty"`
-	Folders         []string          `json:"folders,omitempty"`
-	Keys            map[string]string `json:"keys,omitempty"`
-	QuickNote       string            `json:"quickNote,omitempty"`
-	Theme           string            `json:"theme"`
-	Appearance      string            `json:"appearance"`
-	FontSize        float32           `json:"fontSize"`
-	Wide            bool              `json:"wide"`
-	List            bool              `json:"list"`
-	ShowShortcuts   bool              `json:"showShortcuts,omitempty"`
-	DisabledPlugins map[string]bool   `json:"disabledPlugins,omitempty"`
+	History          HistorySettings   `json:"history,omitzero"`
+	Language         string            `json:"language,omitempty"`
+	StartupView      string            `json:"startupView,omitempty"`
+	NewNoteType      string            `json:"newNoteType,omitempty"`
+	LastNewNoteType  string            `json:"lastNewNoteType,omitempty"`
+	BackspaceToTitle bool              `json:"backspaceToTitle,omitempty"`
+	AutoSpace        bool              `json:"autoSpace,omitempty"`
+	LinkBrowser      string            `json:"linkBrowser,omitempty"`
+	SearchEngine     string            `json:"searchEngine,omitempty"`
+	OutlineSide      string            `json:"outlineSide,omitempty"`
+	OutlineFontSize  float32           `json:"outlineFontSize,omitempty"`
+	PagePosition     string            `json:"pagePosition,omitempty"`
+	PageWidthMode    string            `json:"pageWidthMode,omitempty"`
+	PageWidth        int               `json:"pageWidth,omitempty"`
+	SidebarWidth     int               `json:"sidebarWidth,omitempty"`
+	Folders          []string          `json:"folders,omitempty"`
+	Keys             map[string]string `json:"keys,omitempty"`
+	QuickNote        string            `json:"quickNote,omitempty"`
+	Theme            string            `json:"theme"`
+	Appearance       string            `json:"appearance"`
+	FontSize         float32           `json:"fontSize"`
+	Wide             bool              `json:"wide"`
+	List             bool              `json:"list"`
+	ShowShortcuts    bool              `json:"showShortcuts,omitempty"`
+	// Missing values preserve the visible toolbar for existing libraries.
+	HideFormattingToolbar bool            `json:"hideFormattingToolbar,omitempty"`
+	DisabledPlugins       map[string]bool `json:"disabledPlugins,omitempty"`
 }
 
 type Library struct {

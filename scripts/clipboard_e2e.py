@@ -10,6 +10,30 @@ import time
 from library_records import note_paths, read_note
 
 
+def clipboard_snapshot(board_name=None):
+    """Inspect native items without replacing the clipboard or requesting focus."""
+    board = ("$.NSPasteboard.generalPasteboard" if board_name is None else
+             "$.NSPasteboard.pasteboardWithName(" + json.dumps(board_name) + ")")
+    script = """
+ObjC.import("AppKit");
+var board = BOARD;
+var before = Number(board.changeCount);
+var nativeItems = board.pasteboardItems;
+var items = [];
+for (var i = 0; i < nativeItems.count; i++) {
+    var item = nativeItems.objectAtIndex(i);
+    var types = ObjC.deepUnwrap(item.types);
+    var url = types.indexOf("public.file-url") >= 0
+        ? ObjC.unwrap(item.stringForType("public.file-url")) : null;
+    items.push({types: types, file_url: url});
+}
+JSON.stringify({change_count: before, after_read: Number(board.changeCount), items: items});
+""".replace("BOARD", board)
+    result = subprocess.run(["osascript", "-l", "JavaScript", "-e", script],
+                            check=True, capture_output=True, text=True)
+    return json.loads(result.stdout)
+
+
 def exercise_clipboard(call, nodes, act, key, root, fixtures):
     screenshot = fixtures / "Screenshot.tiff"
     subprocess.run(["sips", "-s", "format", "tiff", str(fixtures / "image.png"), "--out", str(screenshot)],
@@ -36,27 +60,41 @@ def exercise_clipboard(call, nodes, act, key, root, fixtures):
             paths = [fixtures / "image.png", second]
             # Finder offers NSURL objects. AppleScript's plain alias list uses
             # its private serialized list format, which is not a file pasteboard.
-            count = clipboard('\n'.join([
+            written = clipboard('\n'.join([
                 'use framework "AppKit"',
                 "set board to current application's NSPasteboard's generalPasteboard()",
                 "set urls to current application's NSMutableArray's array()",
                 *["urls's addObject:(current application's NSURL's fileURLWithPath:" + json.dumps(str(p)) + ")" for p in paths],
                 "board's clearContents()",
                 "board's writeObjects:urls",
-                "return (board's pasteboardItems()'s |count|()) as integer",
+                'return ((board\'s pasteboardItems()\'s |count|()) as text) & ":" & ((board\'s changeCount()) as text)',
             ]))
-            assert count == str(len(paths)), ("Incomplete native file clipboard", count)
+            count, written_change = map(int, written.split(":"))
+            assert count == len(paths), ("Incomplete native file clipboard", written)
+            before_paste = clipboard_snapshot()
+            assert before_paste["change_count"] == before_paste["after_read"] == written_change, (
+                "Native file clipboard changed after writing", written, before_paste)
+            assert [item["file_url"] for item in before_paste["items"]] == [p.as_uri() for p in paths], (
+                "Native file clipboard URLs differ from fixtures", before_paste)
         else:
             path, native_type = (screenshot, "TIFF") if kind == "TIFF" else (fixtures / "image.png", "PNGf")
             clipboard("set the clipboard to (read POSIX file " + json.dumps(str(path)) + " as «class " + native_type + "»)")
         call("menu", path=["Edit", "Paste"])
+        if kind == "files":
+            after_paste = clipboard_snapshot()
+            print("Native file clipboard before/after paste: " + json.dumps({
+                "before": before_paste, "after": after_paste,
+            }), flush=True)
+            assert after_paste["change_count"] == after_paste["after_read"] == written_change, (
+                "Native file clipboard changed during paste", before_paste, after_paste, saved(title)["source"])
         # Observe the completed native edit before saving; queued window updates
         # and image layout can span more than one frame on a busy CI desktop.
         expected_captions = {p.name for p in paths} if kind == "files" else {"Clipboard.png"}
         deadline = time.monotonic() + 5
         while not expected_captions.issubset({n.get("label") for n in nodes()}):
             if time.monotonic() >= deadline:
-                raise AssertionError(("Native paste did not insert every image", kind, saved(title)["source"]))
+                raise AssertionError(("Native paste did not insert every image", kind,
+                                      saved(title)["source"], clipboard_snapshot()))
             time.sleep(0.05)
         note = saved(title)
         images = re.findall(r"!\[[^\]]*\]\((assets/[^)]+)\)", note["source"])
@@ -171,9 +209,15 @@ def exercise_attachments(call, nodes, act, key, root, fixtures):
         editor = next(n["bounds"] for n in nodes() if n.get("label") == "Document editor")
         title_area = next(n["bounds"] for n in nodes() if n.get("label") == "Document title area")
         call("input", events=[dict(type="wheel", x=editor["x"]+80, y=title_area["y"]+title_area["height"]+30, dy=750, precise=True)])
-        assert not any(n.get("label") == "Document title" and "offscreen" not in n.get("states", []) for n in nodes()), "Cover/title stayed fixed over the editor"
-        call("input", events=[dict(type="wheel", x=editor["x"]+80, y=editor["y"]+100, dy=-100000, precise=True)])
-        wait_label("Document cover")
+        assert not any(n.get("label") == "Document title" and "offscreen" not in n.get("states", []) for n in nodes()), "Title stayed fixed over the editor"
+        pinned = next(n["bounds"] for n in nodes() if n.get("label") == "Document cover")
+        assert pinned == cover, (cover, pinned)
+        editor = next(n["bounds"] for n in nodes() if n.get("label") == "Document editor")
+        assert editor["y"] >= pinned["y"] + pinned["height"] - 1, (pinned, editor)
+        # Scrolling over the fixed image must still move the document below it.
+        call("input", events=[dict(type="wheel", x=pinned["x"]+80, y=pinned["y"]+100, dy=-100000, precise=True)])
+        wait_label("Document title")
+        assert next(n["bounds"] for n in nodes() if n.get("label") == "Document cover") == cover
         assert saved()["source"] == long_source, "Cover scrolling changed the document"
         print("Native attachments passed: >32 MiB image/cover, byte preservation, undo/redo, reopen, size explanation, retry, full-width gallery and page scrolling.", flush=True)
     finally:

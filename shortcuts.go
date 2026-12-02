@@ -46,6 +46,9 @@ func (a *app) actions() []shortcut {
 		{"Plugins", "", func() { a.pluginsOpen = true }},
 		{"New folder", "", func() { a.folderName, a.folderFrom = "", ""; a.folderOpen = true }},
 		{"New note", "Cmd+N", func() { a.createNote("", "") }},
+		{"New Markdown document", "", func() { a.createBlankNote("Markdown", a.folder, "") }},
+		{"New MDX document", "", func() { a.createBlankNote("MDX", a.folder, "") }},
+		{"New DocxXML document", "", func() { a.createBlankNote("DocxXML", a.folder, "") }},
 		{"Quick note", "Cmd+Alt+N", a.quickNote},
 		{"Import", "Cmd+O", a.chooseImport},
 		{"Open local file", "Cmd+Shift+O", func() { a.chooseLocal(false) }},
@@ -59,13 +62,14 @@ func (a *app) actions() []shortcut {
 		{"Shortcuts", "", func() { a.helpOpen = true }},
 		{"Cycle editor mode", "Cmd+/", a.cycleEditorMode},
 		{"Find", "Cmd+F", a.openFind},
+		{"Web search", "", a.searchSelectedText},
 		{"Replace", "Cmd+Alt+F", a.openFind},
 		{"Write mode", "Cmd+Alt+1", func() { a.changeMode("Write") }},
 		{"Read mode", "Cmd+Alt+2", func() { a.changeMode("Read") }},
 		{"Source mode", "Cmd+Alt+3", func() { a.changeMode("Source") }},
 		{"Split mode", "Cmd+Alt+4", func() { a.changeMode("Split") }},
 		{"Outline", "Cmd+Shift+H", func() { a.outline = !a.outline }},
-		{"Formatting toolbar", "Cmd+Shift+T", func() { a.showToolbar = !a.showToolbar }},
+		{"Formatting toolbar", "Cmd+Shift+T", func() { a.setFormattingToolbarVisible(!a.formattingToolbarVisible()) }},
 		{"Bold", "Cmd+B", toggle("Bold", (*richtext.Document).ToggleBold)},
 		{"Italic", "Cmd+I", toggle("Italic", (*richtext.Document).ToggleItalic)},
 		{"Underline", "Cmd+U", toggle("Underline", (*richtext.Document).ToggleUnderline)},
@@ -90,7 +94,7 @@ func (a *app) actions() []shortcut {
 			if a.structured() {
 				a.blockUndo(false)
 			} else if a.doc != nil && a.mode == "Write" {
-				a.doc.Undo()
+				a.undoAssistedRich(false)
 				a.capture()
 			}
 		}},
@@ -98,7 +102,7 @@ func (a *app) actions() []shortcut {
 			if a.structured() {
 				a.blockUndo(true)
 			} else if a.doc != nil && a.mode == "Write" {
-				redoRichText(a.doc)
+				a.undoAssistedRich(true)
 				a.capture()
 			}
 		}},
