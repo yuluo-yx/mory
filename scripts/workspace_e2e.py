@@ -41,6 +41,24 @@ def exercise_workspace(call, nodes, act, key, root, restart):
                     y=box["y"] + box["height"] / 2, **extra)
 
     def pointer(label, role=None, offset=None, **extra):
+        if label.startswith("Shortcut "):
+            # Partly clipped fields are not marked offscreen, but their centers
+            # can still fall outside the bindings viewport and miss pointer input.
+            for _ in range(12):
+                target = next((node for node in nodes() if node.get("label") == label
+                               and (role is None or node.get("role") == role)), None)
+                assert target is not None, "Missing shortcut control: " + label
+                pane = control("Shortcut bindings")["bounds"]
+                box = target["bounds"]
+                top, bottom = pane["y"] + 8, pane["y"] + pane["height"] - 8
+                if top <= box["y"] and box["y"] + box["height"] <= bottom:
+                    break
+                dy = box["y"] + box["height"] - bottom
+                if box["y"] < top:
+                    dy = box["y"] - top
+                call("input", events=[event(control("Shortcut bindings"), "wheel", dy=dy, precise=True)])
+            else:
+                raise AssertionError(f"Shortcut control remained clipped: {label}: {box}, viewport={pane}")
         call("input", events=[event(control(label, role), offset=offset, **extra)])
 
     def replace(label, text):

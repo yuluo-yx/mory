@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -223,6 +224,51 @@ func TestOutlineMovesAndSettingsFit(t *testing.T) {
 				t.Fatalf("%s outside %v: %+v", label, size, r)
 			}
 		}
+	}
+}
+
+func TestShortcutBindingsSmallViewport(t *testing.T) {
+	for _, height := range []int{768, 680, 620} {
+		t.Run(fmt.Sprint(height), func(t *testing.T) {
+			a := testApp(t)
+			a.settingsOpen, a.settingsTab = true, "Keyboard shortcuts"
+			tt := ui.NewTester(a.view, 1024, height)
+			// Use real wheel and pointer input, including a return from the last
+			// binding, so both fully and partly clipped rows remain reachable.
+			for _, label := range []string{"Shortcut New note", "Shortcut Heading 9", "Shortcut New note"} {
+				pane, ok := tt.Access("Shortcut bindings")
+				if !ok {
+					t.Fatal("missing shortcut scroll viewport")
+				}
+				field, ok := tt.Access(label)
+				if !ok {
+					t.Fatal("missing shortcut field", label)
+				}
+				t.Logf("height=%d viewport=%+v field=%+v", height, pane.Bounds, field.Bounds)
+				top, bottom := pane.Bounds.Y+8, pane.Bounds.Y+pane.Bounds.H-8
+				if field.Bounds.Y < top || field.Bounds.Y+field.Bounds.H > bottom {
+					dy := field.Bounds.Y + field.Bounds.H - bottom
+					if field.Bounds.Y < top {
+						dy = field.Bounds.Y - top
+					}
+					tt.Scroll(pane.Bounds.X+pane.Bounds.W/2, pane.Bounds.Y+pane.Bounds.H/2, 0, dy)
+				}
+				field, ok = tt.Access(label)
+				if !ok || field.Bounds.Y < top || field.Bounds.Y+field.Bounds.H > bottom+0.01 {
+					t.Fatalf("field remained clipped: %s: %+v, viewport=%+v", label, field.Bounds, pane.Bounds)
+				}
+				tt.ClickAt(field.Bounds.X+field.Bounds.W/2, field.Bounds.Y+field.Bounds.H/2)
+				tt.Key(ui.Cmd, ui.KeyA)
+				tt.Type("Cmd+Alt+9")
+				if field, ok = tt.Access(label); !ok || field.Value != "Cmd+Alt+9" || !field.Focused {
+					t.Fatalf("scrolled field did not receive pointer and text input: %+v", field)
+				}
+			}
+			click(t, tt, "Cancel")
+			if a.settingsOpen || a.shortcutDraft != nil || a.keyFor("New note", "Cmd+N") != "Cmd+N" {
+				t.Fatal("cancelling the scrolled draft changed saved shortcuts")
+			}
+		})
 	}
 }
 

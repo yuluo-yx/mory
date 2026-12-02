@@ -502,8 +502,14 @@ def exercise(binary, root, suite="all"):
         act("Source")
         external_path = fixtures / "Fixture import.md"
         moved_path = fixtures / "Fixture import.moved.md"
-        external_path.rename(moved_path)
+        # Establish pending edits before removing the file: the native watcher
+        # may immediately display its missing-file dialog and hide the editor.
         act("Source editor", "setValue", text="Pending content from a missing file")
+        wait_editor_text("Source editor", "Pending content from a missing file")
+        external_path.rename(moved_path)
+        # Autosave may have run before the move; recovery must preserve the bytes
+        # that actually existed when the external path disappeared.
+        moved_bytes = moved_path.read_bytes()
         call("menu", path=["File", "Save"])
         act("Dismiss")
         deadline = time.monotonic() + 2.2
@@ -517,7 +523,7 @@ def exercise(binary, root, suite="all"):
         recovered = [read_note(p) for p in note_paths(root / "library" / "notes")
                      if read_note(p)["source"] == "Pending content from a missing file"]
         assert len(recovered) == 1 and not recovered[0].get("external"), recovered
-        assert not external_path.exists() and moved_path.read_bytes() == original_bytes
+        assert not external_path.exists() and moved_path.read_bytes() == moved_bytes
         moved_path.rename(external_path)
         print("Native missing-file recovery passed: dismiss stays closed, close preserves edits, recovered copy is durable.", flush=True)
         act("▱   Import folder")

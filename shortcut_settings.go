@@ -187,7 +187,7 @@ func (a *app) shortcutSettings(c *ui.Context) {
 				submit = formSubmitted(input) || submit
 			})
 		})
-		ui.Scroll(c).Grow(1).MinHeight(0).FillWidth().Radius(16).Border(1, c.Theme().Border.Alpha(0.65)).Background(c.Theme().Surface).Children(func() {
+		ui.Scroll(c).Label(a.tr("Shortcut bindings")).Grow(1).MinHeight(0).FillWidth().Radius(16).Border(1, c.Theme().Border.Alpha(0.65)).Background(c.Theme().Surface).Children(func() {
 			for i, action := range a.actions() {
 				if i > 0 {
 					settingsDivider(c)
