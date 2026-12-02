@@ -48,6 +48,7 @@ func main() {
 		}
 	})
 	mygo.App.WhenReady(func() {
+		a.restoreStartupDocument()
 		a.applyLocale()
 		a.newWindow()
 		a.installMenu()
@@ -176,7 +177,7 @@ func (a *app) buildMenu(updateItem *mygo.MenuItem) *mygo.Menu {
 		if name == "Import" || name == "Export" || name == "Settings" {
 			label += "…"
 		}
-		return &mygo.MenuItem{Label: a.tr(label), Accelerator: a.keyFor(name, item.Key), Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
+		menuItem := &mygo.MenuItem{Label: a.tr(label), Accelerator: a.keyFor(name, item.Key), Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
 			if item.Run != nil {
 				item.Run()
 			}
@@ -184,6 +185,11 @@ func (a *app) buildMenu(updateItem *mygo.MenuItem) *mygo.Menu {
 				a.win.Update(func() {})
 			}
 		}}
+		if name == "Web search" {
+			menuItem.Disabled = !a.canSearchSelectedText()
+			a.webSearchMenuItem = menuItem
+		}
+		return menuItem
 	}
 	roles := map[*mygo.MenuItem]string{}
 	role := func(name string, r mygo.MenuRole) *mygo.MenuItem {
@@ -210,8 +216,8 @@ func (a *app) buildMenu(updateItem *mygo.MenuItem) *mygo.Menu {
 	}
 	menu := mygo.NewMenu([]*mygo.MenuItem{
 		{Label: "Mory", Submenu: []*mygo.MenuItem{{Role: mygo.RoleAbout}, updateItem, mygo.Separator(), action("Settings"), mygo.Separator(), role("Hide", mygo.RoleHide), role("Hide others", mygo.RoleHideOthers), {Role: mygo.RoleUnhide}, mygo.Separator(), role("Quit", mygo.RoleQuit)}},
-		{Label: a.tr("File"), Submenu: []*mygo.MenuItem{action("New note"), action("Import"), action("Open local file"), action("Save"), action("Quick note"), action("Open in new window"), action("Print"), action("Export"), role("Close window", mygo.RoleClose)}},
-		{Label: a.tr("Edit"), Submenu: []*mygo.MenuItem{role("Undo", mygo.RoleUndo), role("Redo", mygo.RoleRedo), mygo.Separator(), role("Cut", mygo.RoleCut), role("Copy", mygo.RoleCopy), role("Paste", mygo.RolePaste), role("Select all", mygo.RoleSelectAll), mygo.Separator(), action("Find"), action("Replace")}},
+		{Label: a.tr("File"), Submenu: []*mygo.MenuItem{action("New note"), {Label: a.tr("New document type"), Submenu: []*mygo.MenuItem{action("New Markdown document"), action("New MDX document"), action("New DocxXML document")}}, action("Import"), action("Open local file"), action("Save"), action("Quick note"), action("Open in new window"), action("Print"), action("Export"), role("Close window", mygo.RoleClose)}},
+		{Label: a.tr("Edit"), Submenu: []*mygo.MenuItem{role("Undo", mygo.RoleUndo), role("Redo", mygo.RoleRedo), mygo.Separator(), role("Cut", mygo.RoleCut), role("Copy", mygo.RoleCopy), role("Paste", mygo.RolePaste), role("Select all", mygo.RoleSelectAll), mygo.Separator(), action("Find"), action("Replace"), action("Web search")}},
 		{Label: a.tr("Format"), Submenu: formats},
 		{Label: a.tr("View"), Submenu: []*mygo.MenuItem{action("Library"), action("Focus mode"), action("Formatting toolbar"), action("Outline"), action("Outline on Left"), action("Outline on Right"), action("Cycle editor mode"), action("Write mode"), action("Read mode"), action("Source mode"), action("Split mode"), action("Insert block"), role("Full screen", mygo.RoleToggleFullScreen)}},
 		{Role: mygo.RoleWindowMenu}, {Label: a.tr("Help"), Submenu: []*mygo.MenuItem{action("Open welcome guide"), action("Shortcuts")}},

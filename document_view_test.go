@@ -339,7 +339,7 @@ func TestCoverGalleryPersistenceAndPortability(t *testing.T) {
 	}
 }
 
-func TestCoverAndTitleScrollOutOfEditor(t *testing.T) {
+func TestCoverStaysAboveScrollingDocument(t *testing.T) {
 	for _, mode := range []string{"Write", "Blocks", "Read", "Source", "Split"} {
 		t.Run(mode, func(t *testing.T) {
 			a := testApp(t)
@@ -360,7 +360,7 @@ func TestCoverAndTitleScrollOutOfEditor(t *testing.T) {
 				tt.Frame()
 			}
 			cover, ok := tt.Find("Document cover")
-			if !ok || cover.X != 240 || cover.W != 1040 || cover.Y-a.pageViewport.Y > 1 {
+			if !ok || cover.X != 240 || cover.W != 1040 || math.Abs(float64(cover.Y+cover.H-a.pageViewport.Y)) > 1 {
 				t.Fatal("cover does not span the document area below the toolbar", cover, a.pageViewport)
 			}
 			label := "Document editor"
@@ -383,16 +383,21 @@ func TestCoverAndTitleScrollOutOfEditor(t *testing.T) {
 				tt.Frame()
 			}
 			if a.pageHeaderOffset < a.pageHeaderSpace()-1 {
-				t.Fatal("cover and title stayed fixed while body scrolled", a.pageHeaderOffset, a.pageHeaderSpace())
+				t.Fatal("title stayed fixed while body scrolled", a.pageHeaderOffset, a.pageHeaderSpace())
+			}
+			fixed, visible := tt.Find("Document cover")
+			if !visible || fixed != cover {
+				t.Fatal("cover moved while the document scrolled", cover, fixed)
 			}
 			ed, _ = tt.Find(label)
-			if ed.Y > a.pageViewport.Y+5 || ed.H < a.pageViewport.H-24 {
+			if ed.Y < cover.Y+cover.H-1 || ed.Y > a.pageViewport.Y+5 || ed.H < a.pageViewport.H-24 {
 				t.Fatal("editor did not reclaim header space", ed, a.pageViewport)
 			}
 			if dir := os.Getenv("MORY_TEST_IMAGES"); dir != "" {
 				saveImage(t, tt, filepath.Join(dir, "cover-scrolled-"+mode+".png"))
 			}
-			tt.Scroll(ed.X+ed.W/2, ed.Y+ed.H/2, 0, -100000)
+			// Wheel input over the pinned image must still reach the document.
+			tt.Scroll(cover.X+cover.W/2, cover.Y+cover.H/2, 0, -100000)
 			for range 6 {
 				tt.Frame()
 			}

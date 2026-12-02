@@ -73,10 +73,12 @@ func (a *app) syncMetadata() {
 	a.markDirty()
 }
 
-const documentCoverHeight, documentCoverBottomGap float32 = 216, 0
+const documentCoverHeight float32 = 216
 
 func (a *app) sourceEditor(c *ui.Context) ui.Element {
+	a.code.ContextMenu = a.webSearchMenu
 	ed := editor.View(c.Key(a.current.ID), a.code).Label(a.tr("Source editor"))
+	a.bindWebSearchEditor(c, ed, nil, a.code)
 	if a.modeCycleFocus {
 		ed.Focus()
 		a.modeCycleFocus = false
@@ -107,7 +109,8 @@ func (a *app) documentCover(c *ui.Context) {
 	if n.Cover != "" {
 		bitmap := a.loadAssetBitmap(n.Cover)
 		if bitmap != nil {
-			handle := ui.Box(c).FillWidth().Height(documentCoverHeight).Clip().Label(a.tr("Document cover"))
+			handle := ui.Box(c).FillWidth().Height(documentCoverHeight).Shrink(0).Clip().Label(a.tr("Document cover")).
+				HandleInput(a.scrollDocumentFromHeader)
 			handle.Draw(func(p *ui.Painter, r ui.Rect) {
 				bw, bh := bitmap.Size()
 				w, h := float32(bw), float32(bh)
@@ -234,7 +237,15 @@ func (a *app) documentHeader(c *ui.Context) {
 		if title.Focused() && a.blockEditor != nil {
 			a.blockEditor.tableSelection = ""
 		}
+		assist := a.assistState()
+		if assist.titleFocus {
+			title.Focus().SetTextSelection(assist.titleCaret, assist.titleCaret)
+			assist.titleFocus = false
+		}
 		title.OnTextKey(func(k ui.TextKey) bool {
+			if k.Key == ui.KeyZ && (k.Mods == ui.Cmd || k.Mods == ui.Cmd|ui.Shift) && a.undoTitleMerge(k.Mods&ui.Shift != 0) {
+				return true
+			}
 			if k.Key != ui.KeyEnter || k.Mods != 0 || a.mode == "Read" {
 				return false
 			}
@@ -247,6 +258,14 @@ func (a *app) documentHeader(c *ui.Context) {
 			return true
 		})
 		title.ObserveInput(func(event ui.InputEvent) {
+			if event.Kind == ui.InputCommand && (event.Text == "undo" || event.Text == "redo") {
+				// TextInput queues native menu undo after observation. A successful
+				// cross-editor undo resets its external value before that queue runs.
+				if a.undoTitleMerge(event.Text == "redo") {
+					value := n.Title
+					assist.menuTitle = &value
+				}
+			}
 			if a.bodyFocus && event.Kind == ui.InputText {
 				// Native text clients bypass HandleInput. Preserve the submitted
 				// title and move text received before the focus frame into the body.
@@ -254,6 +273,12 @@ func (a *app) documentHeader(c *ui.Context) {
 			}
 		})
 		changed := title.Changed()
+		if assist.menuTitle != nil {
+			n.Title = *assist.menuTitle
+			assist.menuTitle = nil
+			changed = false
+			c.AnimationFrame()
+		}
 		if a.bodyFocus {
 			n.Title = a.submittedTitle
 		}
@@ -302,7 +327,7 @@ func (a *app) documentControls(c *ui.Context) {
 		return
 	}
 
-	// 1. Icon & Layout Appearance Card
+	// 1. Document Icon Card
 	ui.Column(c).Padding(12).Radius(8).Background(t.Surface).Border(1, t.Border.Alpha(0.6)).Gap(10).Children(func() {
 		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, a.tr("Icon")).FontSize(13).Bold()
@@ -314,7 +339,6 @@ func (a *app) documentControls(c *ui.Context) {
 				}
 			}
 		})
-		a.pageWidthControls(c)
 	})
 
 	// 2. Metadata & Attributes Card

@@ -162,11 +162,14 @@ func (a *app) shortcutSettings(c *ui.Context) {
 		a.quickDraft = a.lib.Settings.QuickNote
 	}
 	ui.Column(c).Grow(1).MinHeight(0).FillWidth().Gap(12).Children(func() {
-		if ui.Checkbox(c, &a.lib.Settings.ShowShortcuts, a.tr("Show shortcut hints beside buttons")).Changed() {
-			a.savePreferences()
-		}
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(16).Children(func() {
+			ui.Text(c, a.tr("Show shortcut hints beside buttons")).Label(a.tr("Show shortcut hints beside buttons") + " description").Grow(1).MinWidth(0)
+			if ui.Switch(c, &a.lib.Settings.ShowShortcuts).Label(a.tr("Show shortcut hints beside buttons")).Changed() {
+				a.savePreferences()
+			}
+		})
 		ui.Text(c, a.tr("Use Cmd, Ctrl, Alt and Shift separated by +. Leave a field empty to disable it.")).FontSize(c.Theme().FontSize - 1)
-		ui.Column(c).Padding(14).Radius(8).Background(c.Theme().Surface).Gap(8).Children(func() {
+		ui.Column(c).FillWidth().Padding(16, 20).Radius(16).Background(c.Theme().Surface).Border(1, c.Theme().Border.Alpha(0.65)).Gap(8).Children(func() {
 			ui.Text(c, a.tr("Global quick note")).Bold()
 			ui.Text(c, a.tr("Works outside Mory. Disabled by default to avoid launcher conflicts.")).FontSize(c.Theme().FontSize - 1)
 			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
@@ -184,9 +187,12 @@ func (a *app) shortcutSettings(c *ui.Context) {
 				submit = formSubmitted(input) || submit
 			})
 		})
-		ui.Scroll(c).Grow(1).MinHeight(0).FillWidth().Gap(6).Children(func() {
-			for _, action := range a.actions() {
-				ui.Row(c.Key(action.Name)).Gap(12).AlignItems(ui.Center).Children(func() {
+		ui.Scroll(c).Grow(1).MinHeight(0).FillWidth().Radius(16).Border(1, c.Theme().Border.Alpha(0.65)).Background(c.Theme().Surface).Children(func() {
+			for i, action := range a.actions() {
+				if i > 0 {
+					settingsDivider(c)
+				}
+				ui.Row(c.Key(action.Name)).FillWidth().Padding(10, 20).Gap(12).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, a.tr(action.Name)).Grow(1)
 					value, ok := a.shortcutDraft[action.Name]
 					if !ok {

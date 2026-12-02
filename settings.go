@@ -54,8 +54,8 @@ func (a *app) settingsNavigation(c *ui.Context) {
 				Gap(12).AlignItems(ui.Center).Cursor(ui.CursorPointer)
 			color := t.TextMuted
 			if selected == i {
-				tab.Background(t.Accent.Alpha(0.14))
-				color = t.Accent
+				tab.Background(t.SurfaceHover)
+				color = t.Text
 			} else if tab.Hovered() {
 				tab.Background(t.SurfaceHover)
 			}
@@ -63,7 +63,7 @@ func (a *app) settingsNavigation(c *ui.Context) {
 				ui.Icon(c, category.icon()).Width(18).Height(18).TextColor(color)
 				text := ui.Text(c, a.tr(category.name)).FontSize(sidebarFontSize).SingleLine().Grow(1).MinWidth(0)
 				if selected == i {
-					text.TextColor(t.Accent).Bold()
+					text.TextColor(t.Text).Bold()
 				}
 			})
 		}
@@ -77,17 +77,27 @@ func (a *app) settingsNavigation(c *ui.Context) {
 
 // Preferences occupy the workspace, retaining the document and its edit buffer.
 func (a *app) settingsPage(c *ui.Context) {
-	// Scope larger interface text to preferences, leaving document typography intact.
+	// Keep preference typography and surfaces independent of document styles.
 	settingsTheme := *c.Theme()
-	settingsTheme.FontSize += 2
-	ui.Themed(c, &settingsTheme).Column().Fill().MinHeight(0).Padding(48, 32, 20).Gap(24).Label(a.tr("Settings content")).Children(func() {
-		ui.Text(c, a.tr(a.settingsTab)).Label(a.tr("Settings section title")).Value(a.tr(a.settingsTab)).FontSize(30).Bold().Shrink(0)
-		if a.settingsTab == "Keyboard shortcuts" {
-			ui.Column(c).FillWidth().MaxWidth(840).Grow(1).MinHeight(0).Children(func() { a.shortcutSettings(c) })
-		} else {
-			// Each category keeps its own scroll position.
-			ui.Scroll(c.Key(a.settingsTab)).Grow(1).MinHeight(0).FillWidth().Children(func() { a.settingsContent(c) })
-		}
+	settingsTheme.FontSize = 14
+	if settingsTheme.Dark {
+		settingsTheme.Surface = ui.Hex("#252527")
+	} else {
+		settingsTheme.Background = ui.Hex("#fafafa")
+		settingsTheme.Surface = ui.Hex("#ffffff")
+	}
+	ui.Themed(c, &settingsTheme).Column().Fill().MinWidth(0).MinHeight(0).
+		Background(settingsTheme.Background).Padding(36, 32, 24).AlignItems(ui.Center).
+		Label(a.tr("Settings content")).Children(func() {
+		ui.Column(c).FillWidth().MaxWidth(720).Grow(1).MinHeight(0).Gap(28).Children(func() {
+			ui.Text(c, a.tr(a.settingsTab)).Label(a.tr("Settings section title")).Value(a.tr(a.settingsTab)).FontSize(24).Bold().Shrink(0).Padding(0, 4)
+			if a.settingsTab == "Keyboard shortcuts" {
+				a.shortcutSettings(c)
+			} else {
+				// Each category keeps its own scroll position.
+				ui.Scroll(c.Key(a.settingsTab)).Grow(1).MinHeight(0).FillWidth().Children(func() { a.settingsContent(c) })
+			}
+		})
 	})
 }
 
@@ -173,6 +183,19 @@ func (a *app) savePreferences() bool {
 		a.installMenu()
 	}
 	return true
+}
+
+func (a *app) formattingToolbarVisible() bool {
+	return !a.lib.Settings.HideFormattingToolbar
+}
+
+// All entry points persist one preference and keep the current value on failure.
+func (a *app) setFormattingToolbarVisible(visible bool) {
+	previous := a.lib.Settings.HideFormattingToolbar
+	a.lib.Settings.HideFormattingToolbar = !visible
+	if !a.savePreferences() {
+		a.lib.Settings.HideFormattingToolbar = previous
+	}
 }
 
 func (a *app) setLanguage(language string) {

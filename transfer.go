@@ -155,11 +155,11 @@ func (a *app) openLink(raw string) {
 		a.preview.AnchorVersion++
 		return
 	}
-	if a.win == nil {
+	if ui.SafeToOpen(raw) {
+		a.launchExternalLink(raw)
 		return
 	}
-	if ui.SafeToOpen(raw) {
-		go func() { err := openExternal(raw); a.win.Update(func() { a.fail(err) }) }()
+	if a.win == nil {
 		return
 	}
 	u, err := url.Parse(raw)

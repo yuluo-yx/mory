@@ -171,9 +171,15 @@ def exercise_attachments(call, nodes, act, key, root, fixtures):
         editor = next(n["bounds"] for n in nodes() if n.get("label") == "Document editor")
         title_area = next(n["bounds"] for n in nodes() if n.get("label") == "Document title area")
         call("input", events=[dict(type="wheel", x=editor["x"]+80, y=title_area["y"]+title_area["height"]+30, dy=750, precise=True)])
-        assert not any(n.get("label") == "Document title" and "offscreen" not in n.get("states", []) for n in nodes()), "Cover/title stayed fixed over the editor"
-        call("input", events=[dict(type="wheel", x=editor["x"]+80, y=editor["y"]+100, dy=-100000, precise=True)])
-        wait_label("Document cover")
+        assert not any(n.get("label") == "Document title" and "offscreen" not in n.get("states", []) for n in nodes()), "Title stayed fixed over the editor"
+        pinned = next(n["bounds"] for n in nodes() if n.get("label") == "Document cover")
+        assert pinned == cover, (cover, pinned)
+        editor = next(n["bounds"] for n in nodes() if n.get("label") == "Document editor")
+        assert editor["y"] >= pinned["y"] + pinned["height"] - 1, (pinned, editor)
+        # Scrolling over the fixed image must still move the document below it.
+        call("input", events=[dict(type="wheel", x=pinned["x"]+80, y=pinned["y"]+100, dy=-100000, precise=True)])
+        wait_label("Document title")
+        assert next(n["bounds"] for n in nodes() if n.get("label") == "Document cover") == cover
         assert saved()["source"] == long_source, "Cover scrolling changed the document"
         print("Native attachments passed: >32 MiB image/cover, byte preservation, undo/redo, reopen, size explanation, retry, full-width gallery and page scrolling.", flush=True)
     finally:

@@ -128,23 +128,34 @@ func (a *app) namedColor(kind, name string, fallback ui.Color) ui.Color {
 }
 
 func (a *app) themeControls(c *ui.Context) {
+	settingsGroup(c, a.tr("Writing style"), func() {
+		settingsRow(c, a.tr("Writing style"), "", func() { a.writingStyleControl(c) })
+		settingsDivider(c)
+		ui.Column(c).FillWidth().Padding(16, 20).Gap(12).Children(func() { a.themeActions(c) })
+	})
+}
+
+func (a *app) writingStyleControl(c *ui.Context) {
 	names := doctheme.Names(filepath.Join(a.lib.Dir, "themes"))
 	if len(names) > 1 {
 		previous := a.lib.Settings.Theme
-		if ui.Select(c, &a.lib.Settings.Theme, names).Label(a.tr("Writing style")).FillWidth().Changed() {
+		if ui.Select(c, &a.lib.Settings.Theme, names).Label(a.tr("Writing style")).Width(200).Changed() {
 			if !a.savePreferences() {
 				a.lib.Settings.Theme = previous
 			}
 			a.reloadTheme()
 		}
 	} else {
-		ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, doctheme.DefaultName).Label(a.tr("Writing style")).Value(doctheme.DefaultName).Bold().Grow(1)
+		ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, doctheme.DefaultName).Label(a.tr("Writing style")).Value(doctheme.DefaultName)
 			ui.Text(c, a.tr("Built-in theme")).FontSize(c.Theme().FontSize - 1).TextColor(c.Theme().TextMuted)
 		})
 	}
-	ui.Text(c, a.tr("Make it yours with CSS. Edit this style or import your own stylesheet.")).FontSize(c.Theme().FontSize - 1).TextColor(c.Theme().TextMuted)
-	ui.Row(c).Gap(8).Children(func() {
+}
+
+func (a *app) themeActions(c *ui.Context) {
+	ui.Text(c, a.tr("Make it yours with CSS. Edit this style or import your own stylesheet.")).FillWidth().FontSize(c.Theme().FontSize - 1).TextColor(c.Theme().TextMuted)
+	ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
 		if ui.Button(c, a.tr("Edit CSS")).Clicked() {
 			a.cssName = a.lib.Settings.Theme
 			a.cssText = a.docTheme.Source
@@ -161,7 +172,7 @@ func (a *app) themeControls(c *ui.Context) {
 			a.chooseTheme()
 		}
 	})
-	ui.Row(c).Gap(8).Children(func() {
+	ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
 		if ui.Button(c, a.tr("Reset theme")).Clicked() {
 			a.resetTheme()
 		}

@@ -466,6 +466,29 @@ def exercise_workspace(call, nodes, act, key, root, restart):
     assert control("Document editor").get("value") == "Child body survives restore"
     check("parent subtree trash / restore / hierarchy and exact content preserved")
 
+    # Hiding the toolbar reclaims native editor space and survives a restart.
+    before = snapshot()
+    title_before = control("Document title")["bounds"]
+    pointer("Settings")
+    pointer("Editor")
+    pointer("Show formatting toolbar")
+    assert settings().get("hideFormattingToolbar") is True
+    pointer("Back from settings")
+    assert not any(node.get("label") == "Paragraph style" for node in nodes())
+    title_after = control("Document title")["bounds"]
+    assert title_after["y"] < title_before["y"], (title_before, title_after)
+    restart()
+    pointer("Open " + child, offset=50)
+    opened(child)
+    assert not any(node.get("label") == "Paragraph style" for node in nodes())
+    assert settings().get("hideFormattingToolbar") is True
+    pointer("Document actions")
+    pointer("Show formatting toolbar")
+    control("Paragraph style")
+    assert not settings().get("hideFormattingToolbar", False)
+    assert snapshot() == before, "Toolbar preference modified document records"
+    check("toolbar setting / reclaimed writing space / restart persistence / menu restore / unchanged documents")
+
     # Check a settings round trip in both languages without altering documents.
     before = snapshot()
     pointer("Settings")

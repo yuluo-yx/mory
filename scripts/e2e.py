@@ -19,6 +19,8 @@ import zlib
 from editor_e2e import exercise_editor
 from clipboard_e2e import exercise_clipboard, exercise_attachments
 from workspace_e2e import exercise_workspace
+from preferences_e2e import exercise_preferences
+from web_search_e2e import exercise_web_search
 from writing_e2e import exercise_writing
 from find_e2e import exercise_find
 from table_e2e import exercise_tables
@@ -139,7 +141,11 @@ def exercise(binary, root, suite="all"):
             deadline = time.monotonic() + 5
             while True:
                 tree = nodes()
-                node = next((n for n in tree if n.get("label") == label and action in n.get("actions", [])), None)
+                candidates = [n for n in tree if n.get("label") == label and action in n.get("actions", [])]
+                # An open menu can repeat a toolbar label, such as Choose cover.
+                # Target its foreground item instead of the obscured page control.
+                node = next((n for n in candidates if n.get("role", "").startswith("menuItem")),
+                            candidates[0] if candidates else None)
                 if node is not None or time.monotonic() >= deadline:
                     break
                 time.sleep(0.05)
@@ -208,6 +214,9 @@ def exercise(binary, root, suite="all"):
         assert (root / "export.pdf").read_bytes().startswith(b"%PDF-"), "Invalid PDF export"
         if suite in {"all", "workspace"}:
             exercise_workspace(call, nodes, act, key, root, restart)
+        if suite in {"all", "preferences"}:
+            exercise_preferences(call, nodes, act, key, root, restart)
+            exercise_web_search(call, nodes, act, key, root)
         if suite in {"all", "writing"}:
             exercise_writing(call, nodes, act, key, root, fixtures)
         if suite in {"all", "find"}:
@@ -467,6 +476,7 @@ def exercise(binary, root, suite="all"):
             time.sleep(0.05)
         act("Remove cover")
         act("Document actions")
+        act("Document details")
         act("Rename")
         call("menu", path=["File", "Save"])
         call("menu", path=["File", "Open local file"])
@@ -591,7 +601,7 @@ def exercise(binary, root, suite="all"):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
-    parser.add_argument("--suite", choices=["all", "workspace", "writing", "find", "editor", "table", "attachment", "export"], default="all")
+    parser.add_argument("--suite", choices=["all", "workspace", "preferences", "writing", "find", "editor", "table", "attachment", "export"], default="all")
     args = parser.parse_args()
     binary = args.binary.resolve()
     output = Path(".cache/find-regression" if args.suite == "find" else ".test-output")

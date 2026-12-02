@@ -1,6 +1,8 @@
 package main
 
 import (
+	"time"
+
 	"github.com/egoist/mygo/ui"
 	"github.com/yuluo-yx/mory/internal/library"
 )
@@ -22,6 +24,12 @@ func (a *app) folderCard(c *ui.Context, folder homeFolder, list bool, height flo
 			})
 		})
 	} else {
+		// Animate only the paper stack; the hit area and grid never move on hover.
+		target := float32(0)
+		if card.Hovered() || card.FocusVisible() {
+			target = 1
+		}
+		expansion := card.Animate("folder-expansion", target, 220*time.Millisecond)
 		card.Draw(func(p *ui.Painter, r ui.Rect) {
 			paper, back, front := t.Background, ui.Hex("#e5e5e7"), ui.Hex("#f5f5f6")
 			if t.Dark {
@@ -31,20 +39,22 @@ func (a *app) folderCard(c *ui.Context, folder homeFolder, list bool, height flo
 			p.Fill(ui.Rect{X: r.X, Y: r.Y + 18, W: r.W, H: r.H - 18}, back, 17)
 			p.Fill(ui.Rect{X: r.X, Y: r.Y, W: r.W * .42, H: 45}, back, 17)
 			for i := 2; i >= 0; i-- {
-				inset := float32(12 + i*9)
-				box := ui.Rect{X: r.X + inset, Y: r.Y + 44 - float32(i*7), W: r.W - inset*2, H: r.H - 62}
+				inset := float32(12+i*9) - expansion*float32(i*2)
+				box := ui.Rect{X: r.X + inset, Y: r.Y + 44 - float32(i*7) - expansion*float32(12+i*4), W: r.W - inset*2, H: r.H - 62}
 				p.Fill(box, paper, 10)
 				p.Stroke(box, t.Border, 10, .7)
 			}
 			if folder.preview != nil {
-				p.Clip(ui.Rect{X: r.X + 24, Y: r.Y + 58, W: r.W - 48, H: r.H - 130}, 0, func() {
-					_, titleHeight := p.RichText(r.X+24, r.Y+58, r.W-48, ui.Span{Text: a.displayTitle(folder.preview.Title), Size: 14, Weight: 700, Color: t.Text})
-					a.drawHomePreview(p, ui.Rect{X: r.X + 24, Y: r.Y + titleHeight + 70, W: r.W - 48, H: r.H - titleHeight - 140}, folder.preview)
+				paperTop := r.Y + 58 - expansion*12
+				p.Clip(ui.Rect{X: r.X + 24, Y: paperTop, W: r.W - 48, H: r.H - 130}, 0, func() {
+					_, titleHeight := p.RichText(r.X+24, paperTop, r.W-48, ui.Span{Text: a.displayTitle(folder.preview.Title), Size: 14, Weight: 700, Color: t.Text})
+					a.drawHomePreview(p, ui.Rect{X: r.X + 24, Y: paperTop + titleHeight + 12, W: r.W - 48, H: r.H - titleHeight - 140}, folder.preview)
 				})
 			} else {
 				p.Image(iconFolder(), ui.Rect{X: r.X + r.W/2 - 22, Y: r.Y + 95, W: 44, H: 44}, ui.Contain)
 			}
-			p.FillGradient(ui.Rect{X: r.X, Y: r.Y + r.H*.48, W: r.W, H: r.H * .52}, ui.LinearGradient{From: front.Alpha(0), To: front, Angle: 180, End: .55}, 16)
+			frontTop := r.H * (.48 + expansion*.08)
+			p.FillGradient(ui.Rect{X: r.X, Y: r.Y + frontTop, W: r.W, H: r.H - frontTop}, ui.LinearGradient{From: front.Alpha(0), To: front, Angle: 180, End: .55}, 16)
 			p.Stroke(ui.Rect{X: r.X, Y: r.Y + 18, W: r.W, H: r.H - 18}, t.Border.Alpha(.7), 16, .8)
 		})
 		card.Children(func() {

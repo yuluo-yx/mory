@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"os"
 	"os/signal"
@@ -49,6 +50,19 @@ func init() {
 				return err
 			}
 			_, err = file.WriteString(destination + "\n")
+			closeErr := file.Close()
+			if err != nil {
+				return err
+			}
+			return closeErr
+		}
+		// Capture the selected-browser boundary as JSONL without launching apps.
+		openWebURL = func(destination, browser string) error {
+			file, err := os.OpenFile(filepath.Join(dir, "opened-web-links.jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+			if err != nil {
+				return err
+			}
+			err = json.NewEncoder(file).Encode(map[string]string{"browser": browser, "url": destination})
 			closeErr := file.Close()
 			if err != nil {
 				return err
@@ -102,8 +116,27 @@ func init() {
 			signal.Notify(activation, syscall.SIGUSR1)
 			mygo.App.OnWillQuit(func(*mygo.QuitEvent) { signal.Stop(activation); close(done) })
 			go func() {
+				// Native menus are outside the surface accessibility tree. Publish
+				// the actual menu item's state for fixture-only disabled assertions.
+				ticker := time.NewTicker(50 * time.Millisecond)
+				defer ticker.Stop()
+				lastSearchState := ""
 				for {
 					select {
+					case <-ticker.C:
+						if !a.win.IsDestroyed() {
+							a.win.Update(func() {
+								if a.webSearchMenuItem == nil {
+									return
+								}
+								state := strconv.FormatBool(a.webSearchMenuItem.IsEnabled())
+								if state != lastSearchState {
+									if err := os.WriteFile(filepath.Join(dir, "web-search-menu-enabled.txt"), []byte(state), 0o600); err == nil {
+										lastSearchState = state
+									}
+								}
+							})
+						}
 					case <-done:
 						return
 					case <-activation:

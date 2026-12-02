@@ -80,6 +80,12 @@ func (a *app) openHomeFolder(folder string) {
 	}
 }
 
+const folderGoldenRatio float32 = 1.618034
+
+func homeFolderHeight(available float32, columns int) float32 {
+	return (available - float32(columns-1)*24) / float32(columns) * folderGoldenRatio
+}
+
 // Keep paper cards close to a readable portrait size instead of stretching four
 // columns across every window. The same geometry is used by cards and previews.
 func homeGridGeometry(available float32) (columns int, height float32) {

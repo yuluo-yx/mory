@@ -25,6 +25,13 @@ func TestCustomPageWidthControlsAndPersistence(t *testing.T) {
 		tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
 	}
 	click(t, tt, "Document actions")
+	click(t, tt, "Document details")
+	if _, present := tt.AccessByRole(ui.RolePopUpButton, "Page width"); present {
+		t.Fatal("document details still exposes the global page width")
+	}
+	click(t, tt, "Cancel")
+	tt.Key(ui.Cmd, ui.KeyComma)
+	click(t, tt, "Editor")
 	openWidths()
 	click(t, tt, "Custom")
 	if a.pageWidthMode() != "Custom" || a.lib.Settings.PageWidth != 820 {

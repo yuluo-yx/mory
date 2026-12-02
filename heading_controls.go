@@ -134,20 +134,32 @@ func (a *app) richDocumentEditor(c *ui.Context) {
 				}
 				return 0
 			},
+			Menu: func(m *ui.Menu) { m.EditItems(); a.webSearchMenu(m) },
 			OnKey: func(key ui.Key, mods ui.Modifiers) bool {
+				if key == ui.KeyBackspace && mods == 0 && a.backspaceToTitle(doc, "") {
+					return true
+				}
+				if key == ui.KeyZ && mods == ui.Cmd {
+					a.undoAssistedRich(false)
+					return true
+				}
 				if isBlockDeleteKey(key, mods) && exitEmptyRichBlock(doc) {
 					return true
 				}
 				redoMods, redoKey, err := parseKey(a.keyFor("Redo", "Cmd+Shift+Z"))
 				if err == nil && key == redoKey && mods == redoMods {
-					redoRichText(doc)
+					a.undoAssistedRich(true)
 					return true
 				}
 				return false
 			},
 			OnCommand: func(command string) bool {
+				if command == "undo" {
+					a.undoAssistedRich(false)
+					return true
+				}
 				if command == "redo" {
-					redoRichText(doc)
+					a.undoAssistedRich(true)
 					return true
 				}
 				return false
@@ -169,7 +181,9 @@ func (a *app) richDocumentEditor(c *ui.Context) {
 			a.bodyFocus = false
 			a.bodyInput = ""
 		}
-		ed.ObserveInput(func(event ui.InputEvent) { a.observeCodeFence(doc, event) })
+		a.bindWebSearchEditor(c, ed, doc, nil)
+		a.trackAutoSpace(doc)
+		ed.ObserveInput(func(event ui.InputEvent) { a.observeEditingAssist(doc, event); a.observeCodeFence(doc, event) })
 		a.bodyIndentShortcuts(ed, doc)
 		a.headingStartEnter(ed, doc)
 		ed.OnPaste(func(text string) bool { a.queueInlineCode(doc, text); return false })

@@ -15,11 +15,14 @@ import (
 
 func TestTableTextSelectionAndMixedShortcutFormatting(t *testing.T) {
 	a, tt, id := tableFixture(t)
-	a.showToolbar = false
+	a.setFormattingToolbarVisible(false)
 	click(t, tt, tableCellField(t, a, id, 1, 0))
 	tt.Key(0, ui.KeyHome)
 	tt.Key(ui.Shift, ui.KeyRight)
-	click(t, tt, "Underline")
+	if tt.HasText("Paragraph style") {
+		t.Fatal("table text selection restored the hidden toolbar")
+	}
+	tt.Key(ui.Cmd, ui.KeyU)
 	a.capture()
 	if got := blocks.ReadTable(a.blockEditor.doc.Find(id)).At(1, 0).Node.XML(); !strings.Contains(got, "<u>A</u>lpha") {
 		t.Fatal("text formatting escaped selection", got)

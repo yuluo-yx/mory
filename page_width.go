@@ -41,7 +41,7 @@ func (a *app) setPageWidth(mode string, width int) {
 	}
 }
 
-// Both entry points control the same library preference, even without an open note.
+// Editor settings control the library preference, even without an open note.
 func (a *app) pageWidthControls(c *ui.Context) {
 	ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, a.tr("Page width")).Grow(1)
