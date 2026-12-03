@@ -23,6 +23,10 @@ type noteDrag struct{ ID string }
 var appWindows []*app
 
 func (a *app) refreshDisk() {
+	// The active canvas owns an independent transaction until it is saved.
+	if a.board != nil {
+		return
+	}
 	if time.Since(a.lastDiskCheck) < 2*time.Second {
 		return
 	}

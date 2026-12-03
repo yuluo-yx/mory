@@ -22,15 +22,39 @@ var xmlAsset = regexp.MustCompile(`((?:href|src|path|cover)=")([^"]+)(")`)
 // RewriteAssets handles relative file destinations only. URLs and anchors are
 // left alone; an import never downloads remote content.
 func RewriteAssets(source, format string, resolve func(string) (string, error)) (string, error) {
-	pattern := markdownAsset
-	if format == "xml" {
-		pattern = xmlAsset
+	// Structured image blocks retain layout attributes as XML inside Markdown.
+	// Rewrite those tags separately so their assets travel with the document.
+	if format != "xml" {
+		var first error
+		pattern := regexp.MustCompile(`(?s)<(?:img|source|video|figure)\b[^>]*>|!?\[[^\]\n]*\]\((?:<[^>]*>|[^)\s]+)\)`)
+		out := pattern.ReplaceAllStringFunc(source, func(match string) string {
+			kind := "markdown-link"
+			if strings.HasPrefix(match, "<") {
+				kind = "xml"
+			}
+			var rewritten string
+			var err error
+			if kind == "xml" {
+				rewritten, err = RewriteAssets(match, "xml", resolve)
+			} else {
+				rewritten, err = rewriteAssetMatches(match, markdownAsset, false, resolve)
+			}
+			if first == nil {
+				first = err
+			}
+			return rewritten
+		})
+		return out, first
 	}
+	return rewriteAssetMatches(source, xmlAsset, true, resolve)
+}
+
+func rewriteAssetMatches(source string, pattern *regexp.Regexp, xml bool, resolve func(string) (string, error)) (string, error) {
 	var first error
 	out := pattern.ReplaceAllStringFunc(source, func(match string) string {
 		parts := pattern.FindStringSubmatch(match)
 		raw := strings.Trim(parts[2], "<>")
-		if format == "xml" {
+		if xml {
 			raw = html.UnescapeString(raw)
 		}
 		u, err := url.Parse(raw)
@@ -46,7 +70,7 @@ func RewriteAssets(source, format string, resolve func(string) (string, error)) 
 		}
 		u.Path = path
 		replacement := u.String()
-		if format == "xml" {
+		if xml {
 			replacement = html.EscapeString(replacement)
 		}
 		return parts[1] + replacement + parts[3]

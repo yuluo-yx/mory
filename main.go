@@ -178,6 +178,9 @@ func (a *app) buildMenu(updateItem *mygo.MenuItem) *mygo.Menu {
 			label += "…"
 		}
 		menuItem := &mygo.MenuItem{Label: a.tr(label), Accelerator: a.keyFor(name, item.Key), Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
+			if a.board != nil && name != "Save" && !a.finishBoard() {
+				return
+			}
 			if item.Run != nil {
 				item.Run()
 			}

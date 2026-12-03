@@ -42,6 +42,7 @@ func (a *app) insertActions(query string) []insertAction {
 	for _, b := range []struct{ name, source string }{{"Math", "\n$$\nE = mc^2\n$$\n"}, {"Divider", "\n---\n"}} {
 		item(b.name, func() { a.insert(b.source) })
 	}
+	item("Drawing", func() { a.openBoard(nil) })
 	item("Image or attachment…", func() { a.insertOpen = false; a.chooseAttachment() })
 	item("Columns", func() { a.insertNodes(blocks.NewColumns(2)) })
 	item("Countdown", func() { n := blocks.New("countdown"); n.Set("duration", "300"); a.insertNodes(n) })

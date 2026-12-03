@@ -81,7 +81,7 @@ func init() {
 			}()
 		}
 		openDialog = func(options mygo.OpenDialogOptions) ([]string, error) {
-			if options.Title == "Insert image or attachment" || options.Title == "Choose document cover" {
+			if options.Title == "Insert image or attachment" || options.Title == "Choose document cover" || options.Title == "Insert image into drawing" {
 				return []string{filepath.Join(dir, "image.png")}, nil
 			}
 			if options.Title == "Import document theme" {

@@ -24,6 +24,8 @@ import (
 )
 
 type app struct {
+	board         *documentBoard
+	boardPictures map[string]bool
 	// The outline retains only visible heading controls, like the document list.
 	outlineList                                                                     ui.ListState
 	associationStatus                                                               string
@@ -309,6 +311,9 @@ func (a *app) save() bool {
 }
 
 func (a *app) saveWithHistory(force bool) bool {
+	if !a.flushBoard() {
+		return false
+	}
 	a.capture()
 	a.flushSource()
 	if a.current == nil || !a.dirty {
@@ -340,6 +345,7 @@ func (a *app) openNote(n *library.Note) {
 	if !a.save() {
 		return
 	}
+	a.board = nil
 	a.current = n
 	a.saveFailed, a.missingExternal = false, ""
 	a.sourceRevision++
@@ -437,9 +443,13 @@ func (a *app) loadEditors() {
 }
 
 func (a *app) changeMode(mode string) {
+	if a.board != nil && !a.finishBoard() {
+		return
+	}
 	if a.current == nil || mode == a.mode {
 		return
 	}
+	a.clearBlockTextRange()
 	a.capture()
 	a.flushSource()
 	if sourceOnlyDocument(a.current) && mode != "Source" {
@@ -538,6 +548,7 @@ func (a *app) home(section string) {
 	if !a.save() {
 		return
 	}
+	a.board = nil
 	a.current = nil
 	a.settingsOpen, a.helpOpen = false, false
 	a.shortcutDraft = nil

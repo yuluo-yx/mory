@@ -17,6 +17,15 @@ import (
 var nativePaste func()
 
 func (a *app) pasteFromMenu() {
+	if a.board != nil {
+		if nativePaste != nil {
+			nativePaste()
+		}
+		return
+	}
+	if a.blockEditor != nil && a.mode == "Write" && a.textFocused && !a.settingsOpen && !a.renameOpen && !a.linkOpen && a.blockTextRangeCommand("paste") {
+		return
+	}
 	if a.blockEditor != nil && a.mode == "Write" && (a.textFocused || a.blockEditor.tableSelection != "") && !a.settingsOpen && !a.renameOpen && !a.linkOpen {
 		if a.pasteTableCells(a.blockEditor.active, a.services.ReadClipboard()) {
 			return

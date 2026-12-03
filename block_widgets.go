@@ -219,6 +219,9 @@ func (a *app) blockColumns(c *ui.Context, n *blocks.Node, readOnly bool, depth i
 }
 
 func (a *app) blockPicture(c *ui.Context, n *blocks.Node, readOnly bool) {
+	if a.boardPicture(c, n, readOnly) {
+		return
+	}
 	path := n.Attr("href")
 	if path == "" {
 		path = n.Attr("src")

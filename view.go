@@ -63,9 +63,20 @@ func (a *app) view(c *ui.Context) {
 	// Input outside the block editor also breaks a consecutive Select All pair.
 	c.Root().ObserveInput(func(event ui.InputEvent) {
 		if event.Kind == ui.InputPointerDown {
+			if event.Button == 0 {
+				a.clearBlockTextRange()
+			}
 			a.linkHover.pressed = true
 			a.linkHover.pending = ""
 		} else if event.Kind == ui.InputPointerUp {
+			if a.blockEditor != nil && a.blockEditor.textDrag.dragging && event.Button == 0 {
+				if event.Canceled {
+					a.clearBlockTextRange()
+				} else {
+					a.blockEditor.textDrag.released = true
+					a.blockEditor.textDrag.releasePoint = ui.Point{X: event.X, Y: event.Y}
+				}
+			}
 			a.linkHover.pressed = false
 		}
 		if a.blockEditor != nil && !isSelectAllInput(event) {
@@ -81,18 +92,21 @@ func (a *app) view(c *ui.Context) {
 	a.beginLinkHover(c)
 	defer a.endLinkHover()
 	a.restoreUnfoldedEditor()
-	if a.win != nil {
+	a.tickBoard()
+	if a.win != nil && a.board == nil {
 		a.refreshDisk()
 		c.After(2 * time.Second)
 	}
-	if a.dirty && !a.saveFailed {
+	if a.dirty && !a.saveFailed && (a.board == nil || !a.board.editor.Busy()) {
 		if time.Since(a.dirtySince) > 700*time.Millisecond {
 			a.save()
 		} else {
 			c.After(750 * time.Millisecond)
 		}
 	}
-	a.handleShortcuts(c)
+	if a.board == nil {
+		a.handleShortcuts(c)
+	}
 	if (a.settingsOpen || a.helpOpen) && !a.cssOpen && c.Shortcut(0, ui.KeyEscape) {
 		a.closeSettings()
 	}
@@ -116,6 +130,8 @@ func (a *app) view(c *ui.Context) {
 				a.settingsPage(c)
 			} else if a.current == nil {
 				a.homeView(c)
+			} else if a.board != nil && a.board.expanded {
+				a.expandedBoard(c)
 			} else {
 				a.editorView(c)
 			}

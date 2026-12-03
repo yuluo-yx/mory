@@ -7,7 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-var insertOptionNames = []string{"Heading", "Bullet list", "To-do list", "Quote", "Code block", "Callout", "Table", "Math", "Divider", "Image or attachment…", "Columns", "Countdown", "Inline equation", "Reminder", "Button", "Document link", "Child pages"}
+var insertOptionNames = []string{"Heading", "Bullet list", "To-do list", "Quote", "Code block", "Callout", "Table", "Math", "Divider", "Drawing", "Image or attachment…", "Columns", "Countdown", "Inline equation", "Reminder", "Button", "Document link", "Child pages"}
 
 func requireInsertSelection(t *testing.T, a *app, tt *ui.Tester, want string) {
 	t.Helper()

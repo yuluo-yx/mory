@@ -71,6 +71,7 @@ type blockSession struct {
 	chosen                 ui.Selection[string]
 	selectAllID            string
 	selectAllPending       bool
+	textDrag               blockTextDrag
 	tables                 map[string]tableCache
 	fieldEpoch             uint64
 	sourceRevision         uint64
@@ -270,6 +271,7 @@ func (a *app) blockUndo(redo bool) {
 		return
 	}
 	a.captureBlocks()
+	a.clearBlockTextRange()
 	active, caret := s.active, 0
 	selectedTable, selectedRange, selectedKind := s.tableID, s.cells, s.tableSelection
 	if field := s.fields[active]; field != nil {
@@ -595,6 +597,14 @@ func (a *app) blockListView(c *ui.Context, readOnly bool) {
 			a.blockNode(c, visible[i], readOnly, 0)
 		}
 	}).Grow(1).Gap(7).Label("Document blocks")
+	if !readOnly {
+		a.updateBlockTextDrag(c, list)
+	}
+	for id, geometry := range s.textDrag.geometry {
+		if geometry.epoch != s.fieldEpoch {
+			delete(s.textDrag.geometry, id)
+		}
+	}
 	if !readOnly && s.attachmentFocus {
 		s.attachmentFocus = false
 		list.Focus()
@@ -836,12 +846,17 @@ func (a *app) blockText(c *ui.Context, n *blocks.Node, readOnly bool) {
 		font = a.docTheme.Font("table", font)
 	}
 	richTheme := a.docTheme.Rich(c.Theme(), font)
+	if s.textDrag.active {
+		// The document range paints selection; hide the captured editor's
+		// independent local highlight without changing its drag anchor.
+		richTheme.Selection = ui.RGBA(1, 1, 1, 0)
+	}
 	if len(n.Kind) == 2 && n.Kind[0] == 'h' && n.Kind[1] > '6' {
 		richTheme.Headings[5].Size = a.docTheme.Length(n.Kind, "font-size", font.Size, font.Size, font.Size) / font.Size
 	}
 	ed := richtext.EditorBase(c.Key("text"), field.doc, richtext.EditorOptions{
 		Label: "Block text " + n.ID, ReadOnly: readOnly, Font: font, Theme: richTheme, NoScrollbar: true,
-		Spans: a.findSpans(field.doc, n.ID), SpansVersion: a.findState.epoch,
+		Spans: a.blockDragSpans(n, field.doc, font, richTheme, c), SpansVersion: a.findState.epoch + s.textDrag.epoch,
 		OnLink: a.openLink, OnLinkCommand: func() { a.doc = field.doc; a.linkURL = field.doc.Formatting().Link; a.linkOpen = true },
 		Menu: func(m *ui.Menu) {
 			m.EditItems()
@@ -862,6 +877,9 @@ func (a *app) blockText(c *ui.Context, n *blocks.Node, readOnly bool) {
 		OnKey: func(key ui.Key, mods ui.Modifiers) bool {
 			if readOnly {
 				return false
+			}
+			if a.blockTextRangeKey(key, mods) {
+				return true
 			}
 			if key == ui.KeyBackspace && mods == 0 && a.backspaceToTitle(field.doc, n.ID) {
 				return true
@@ -890,6 +908,9 @@ func (a *app) blockText(c *ui.Context, n *blocks.Node, readOnly bool) {
 			return key == ui.KeyEnter && mods == 0 && a.exitEmptyList(n.ID)
 		},
 		OnCommand: func(command string) bool {
+			if !readOnly && a.blockTextRangeCommand(command) {
+				return true
+			}
 			if !readOnly && command == "paste" {
 				return a.pasteTableCells(n.ID, a.services.ReadClipboard())
 			}
@@ -900,6 +921,10 @@ func (a *app) blockText(c *ui.Context, n *blocks.Node, readOnly bool) {
 			return false
 		},
 	}).FillWidth()
+	s.textDrag.geometry[n.ID].handle = ed
+	if !readOnly {
+		a.bindBlockRangeInput(c, ed, n.ID)
+	}
 	if a.modeCycleFocus && !readOnly && s.active == n.ID {
 		ed.Focus()
 		a.modeCycleFocus = false
@@ -1006,6 +1031,7 @@ func (a *app) blockText(c *ui.Context, n *blocks.Node, readOnly bool) {
 			return false
 		})
 		ed.ObserveInput(func(event ui.InputEvent) {
+			a.observeBlockTextDrag(n, event)
 			a.observeEditingAssist(field.doc, event)
 			if event.Kind == ui.InputPointerDown {
 				s.tableSelection = ""
@@ -1016,7 +1042,7 @@ func (a *app) blockText(c *ui.Context, n *blocks.Node, readOnly bool) {
 			}
 			a.observeBlockSelectAll(n.ID, event)
 			a.observeCodeFence(field.doc, event)
-			if event.Kind != ui.InputKeyDown {
+			if event.Kind != ui.InputKeyDown || s.textDrag.active {
 				return
 			}
 			anchor, caret := field.doc.Selection()

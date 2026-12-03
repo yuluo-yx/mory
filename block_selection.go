@@ -49,6 +49,7 @@ func (a *app) observeBlockSelectAll(id string, event ui.InputEvent) {
 }
 
 func (a *app) selectAllBlocks() {
+	a.clearBlockTextRange()
 	s := a.blockEditor
 	a.captureBlocks()
 	s.chosen.Clear()
