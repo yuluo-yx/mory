@@ -623,54 +623,68 @@ func (b *nativeBoardEditor) View(c *ui.Context, expanded bool, tr func(string) s
 		if symbol, ok := symbols[label]; ok {
 			caption = symbol
 		}
-		if ui.Button(c, caption).Label(tr(label)).Tooltip(tr(label)).Disabled(disabled).FontSize(12).Padding(5, 8).Clicked() {
+		if ghostButton(c, caption).Label(tr(label)).Tooltip(tr(label)).Disabled(disabled).FontSize(12).Height(30).Padding(5, 9).Clicked() {
 			fn()
 		}
 	}
-	ui.Column(c.Key("native-board-editor")).FillWidth().Grow(1).MinHeight(0).Gap(4).Children(func() {
-		ui.Row(c).FillWidth().Wrap().Gap(3).Children(func() {
-			for _, tool := range []string{"select", "hand", "rectangle", "ellipse", "diamond", "line", "arrow", "pen", "text"} {
-				name := strings.ToUpper(tool[:1]) + tool[1:]
-				toolButton := ui.Button(c.Key(tool), "").Label(tr(name)).Tooltip(tr(name)).Size(32, 32).Padding(0).Selected(b.tool == tool)
-				color := c.Theme().Text
-				toolButton.DrawOver(func(p *ui.Painter, r ui.Rect) { nativeBoardToolIcon(p, r, tool, color) })
-				if toolButton.Clicked() {
-					b.CommitText()
-					b.tool = tool
+	surface := ui.Column(c.Key("native-board-editor")).FillWidth().Grow(1).MinHeight(0).Gap(10).
+		Background(c.Theme().Background).TextColor(c.Theme().Text).Padding(12).Radius(14)
+	surface.Children(func() {
+		// A centered floating tool strip stays clear of the drawing surface.
+		ui.Row(c).FillWidth().Justify(ui.Center).Children(func() {
+			ui.Row(c.Key("board-tools")).Wrap().Gap(3).Padding(5).Radius(12).Background(c.Theme().Background).
+				Border(1, c.Theme().Border).Shadow(0, 4, 16, 0, ui.RGBA(0, 0, 0, .07)).Label(tr("Drawing tools")).Children(func() {
+				for _, tool := range []string{"select", "hand", "rectangle", "ellipse", "diamond", "line", "arrow", "pen", "text"} {
+					name := strings.ToUpper(tool[:1]) + tool[1:]
+					toolButton := ghostButton(c.Key(tool), "").Label(tr(name)).Tooltip(tr(name)).Size(34, 34).Padding(0).AccessSelected(b.tool == tool)
+					color := c.Theme().Text
+					if b.tool == tool {
+						toolButton.Background(c.Theme().Accent.Alpha(.10))
+						color = c.Theme().Accent
+					} else if toolButton.Hovered() {
+						toolButton.Background(c.Theme().Surface)
+					}
+					toolButton.DrawOver(func(p *ui.Painter, r ui.Rect) { nativeBoardToolIcon(p, r, tool, color) })
+					if toolButton.Clicked() {
+						b.CommitText()
+						b.tool = tool
+					}
 				}
-			}
-			imageButton := ui.Button(c, "").Label(tr("Image")).Tooltip(tr("Image")).Size(32, 32).Padding(7).Disabled(b.ChooseImage == nil)
-			imageButton.Children(func() { ui.Icon(c, iconImage()).Size(18, 18) })
-			if imageButton.Clicked() {
-				b.CommitText()
-				b.ChooseImage()
-			}
+				imageButton := ghostButton(c, "").Label(tr("Image")).Tooltip(tr("Image")).Size(34, 34).Padding(8).Disabled(b.ChooseImage == nil)
+				imageButton.Children(func() { ui.Icon(c, iconImage()).Size(18, 18) })
+				if imageButton.Clicked() {
+					b.CommitText()
+					b.ChooseImage()
+				}
+			})
 		})
-		canvas := ui.Box(c.Key("board-canvas")).FillWidth().Grow(1).MinHeight(100).Clip().Background(ui.Hex("#ffffff")).Border(1, c.Theme().Border).Focusable().Label(tr("Board canvas"))
+		canvas := ui.Box(c.Key("board-canvas")).FillWidth().Grow(1).MinHeight(100).Clip().Radius(10).Background(ui.Hex("#ffffff")).Border(1, c.Theme().Border).Focusable().Label(tr("Board canvas"))
 		canvas.HandleInput(b.input).Draw(b.paint)
 		if b.canvasFocus {
 			canvas.Focus()
 			b.canvasFocus = false
 		}
 		if len(b.selected) > 0 || (b.tool != "select" && b.tool != "hand") {
-			ui.Row(c).FillWidth().Wrap().Gap(3).Children(func() {
-				ui.Text(c, tr("Stroke")).FontSize(12)
-				for _, color := range []string{"#1f2937", "#dc2626", "#2563eb", "#16a34a"} {
-					b.colorButton(c, tr("Stroke"), color, b.stroke == color, func() { b.stroke = color; b.property(func(e *board.Element) { e.Stroke = color }) })
-				}
-				ui.Text(c, tr("Fill")).FontSize(12)
-				for _, color := range []string{"none", "#ffffff", "#dbeafe", "#fef3c7", "#dcfce7"} {
-					b.colorButton(c, tr("Fill"), color, b.fill == color, func() { b.fill = color; b.property(func(e *board.Element) { e.Fill = color }) })
-				}
-				for _, w := range []float64{1, 2, 4, 8} {
-					if ui.Button(c, fmt.Sprintf("%g", w)).Label(fmt.Sprintf("%s %g", tr("Stroke width"), w)).Padding(4, 7).Selected(b.width == w).Clicked() {
-						b.width = w
-						b.property(func(e *board.Element) { e.StrokeWidth = w })
+			ui.Row(c).FillWidth().Justify(ui.Center).Children(func() {
+				ui.Row(c).Wrap().Gap(6).Padding(6, 10).Radius(10).Background(c.Theme().Surface).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, tr("Stroke")).FontSize(12)
+					for _, color := range []string{"#1f2937", "#dc2626", "#2563eb", "#16a34a"} {
+						b.colorButton(c, tr("Stroke"), color, b.stroke == color, func() { b.stroke = color; b.property(func(e *board.Element) { e.Stroke = color }) })
 					}
-				}
+					ui.Text(c, tr("Fill")).FontSize(12)
+					for _, color := range []string{"none", "#ffffff", "#dbeafe", "#fef3c7", "#dcfce7"} {
+						b.colorButton(c, tr("Fill"), color, b.fill == color, func() { b.fill = color; b.property(func(e *board.Element) { e.Fill = color }) })
+					}
+					for _, w := range []float64{1, 2, 4, 8} {
+						if ui.Button(c, fmt.Sprintf("%g", w)).Label(fmt.Sprintf("%s %g", tr("Stroke width"), w)).Padding(4, 7).Selected(b.width == w).Clicked() {
+							b.width = w
+							b.property(func(e *board.Element) { e.StrokeWidth = w })
+						}
+					}
+				})
 			})
 		}
-		ui.Row(c).FillWidth().Wrap().Gap(3).Children(func() {
+		ui.Row(c).FillWidth().Wrap().Gap(4).AlignItems(ui.Center).Children(func() {
 			button("Undo", !b.history.CanUndo() && !b.Busy(), b.Undo)
 			button("Redo", !b.history.CanRedo(), b.Redo)
 			if len(b.selected) > 0 {
@@ -680,10 +694,12 @@ func (b *nativeBoardEditor) View(c *ui.Context, expanded bool, tr func(string) s
 				button("Bring forward", false, func() { b.layer(true) })
 				button("Rotate 15°", false, func() { b.property(func(e *board.Element) { e.Angle = math.Mod(e.Angle+math.Pi/12, 2*math.Pi) }) })
 			}
+			ui.Box(c).Grow(1)
 			button("Zoom out", b.zoom <= .25, func() { b.zoomAt(b.zoom/1.25, float64(b.viewport.W)/2, float64(b.viewport.H)/2) })
 			ui.Text(c, fmt.Sprintf("%.0f%%", b.zoom*100)).FontSize(12)
 			button("Zoom in", b.zoom >= 4, func() { b.zoomAt(b.zoom*1.25, float64(b.viewport.W)/2, float64(b.viewport.H)/2) })
 			button("Fit", false, b.fit)
+			ui.Box(c).Grow(1)
 			label := "Expand"
 			if expanded {
 				label = "Collapse"
@@ -780,14 +796,12 @@ func (b *nativeBoardEditor) paint(p *ui.Painter, r ui.Rect) {
 	p.Clip(r, 0, func() {
 		p.Fill(r, ui.Hex("#ffffff"), 0)
 		step := 24 * b.zoom
+		// A quiet dot grid provides alignment cues without competing with shapes.
 		for x := math.Mod(b.panX, step); x < float64(r.W); x += step {
-			if x >= 0 {
-				p.Line(r.X+float32(x), r.Y, r.X+float32(x), r.Y+r.H, 1, ui.Hex("#eef1f5"))
-			}
-		}
-		for y := math.Mod(b.panY, step); y < float64(r.H); y += step {
-			if y >= 0 {
-				p.Line(r.X, r.Y+float32(y), r.X+r.W, r.Y+float32(y), 1, ui.Hex("#eef1f5"))
+			for y := math.Mod(b.panY, step); y < float64(r.H); y += step {
+				if x >= 0 && y >= 0 {
+					p.Fill(ui.Rect{X: r.X + float32(x), Y: r.Y + float32(y), W: 1.5, H: 1.5}, ui.Hex("#e5e7eb"), .75)
+				}
 			}
 		}
 		for _, e := range b.scene.Elements {

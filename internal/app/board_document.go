@@ -128,12 +128,14 @@ func (a *app) openBoard(n *blocks.Node) {
 		n.Set("caption", "Drawing")
 		n.Set("width", "640")
 		a.insertNodes(n)
-		a.focusAttachments(n)
 		if !a.save() {
 			return
 		}
 	}
-	a.board = &documentBoard{editor: newNativeBoardEditor(scene), session: a.blockEditor, noteID: a.current.ID, blockID: n.ID, path: boardPicturePath(n)}
+	// Canvas interaction owns focus; document-row selection must not paint behind it.
+	a.blockEditor.chosen.Clear()
+	a.blockEditor.attachmentFocus = false
+	a.board = &documentBoard{editor: newNativeBoardEditor(scene), session: a.blockEditor, noteID: a.current.ID, blockID: n.ID, path: boardPicturePath(n), expanded: true}
 	a.board.editor.ChooseImage = a.chooseBoardImage
 	a.insertOpen = false
 	a.textFocused = false
@@ -189,6 +191,8 @@ func (a *app) finishBoard() bool {
 	if !a.save() {
 		return false
 	}
+	a.board.session.chosen.Clear()
+	a.board.session.attachmentFocus = false
 	a.board = nil
 	return true
 }
@@ -218,7 +222,11 @@ func (a *app) boardPanel(c *ui.Context) {
 	}
 	b.editor.View(c, b.expanded, a.tr, func() { a.finishBoard() }, func() {
 		if a.board == b {
-			b.expanded = !b.expanded
+			if b.expanded {
+				a.finishBoard()
+			} else {
+				b.expanded = true
+			}
 		}
 	})
 	if a.board == b && (b.failure || a.saveFailed) {
@@ -247,21 +255,13 @@ func (a *app) expandedBoard(c *ui.Context) {
 	})
 }
 
-func boardInlineHeight(c *ui.Context) float32 {
-	_, height := c.Size()
-	return max(300, min(440, height-360))
-}
-
 func (a *app) boardPicture(c *ui.Context, n *blocks.Node, readOnly bool) bool {
-	if a.board != nil && a.board.blockID == n.ID && a.board.session == a.blockEditor && !a.board.expanded {
-		ui.Column(c).FillWidth().Height(boardInlineHeight(c)).MinWidth(0).Border(1, c.Theme().Accent).Radius(12).Clip().Children(func() { a.boardPanel(c) })
-		return true
-	}
 	if !a.isBoardPicture(n) {
 		return false
 	}
-	ui.Column(c).FillWidth().Border(1, c.Theme().Border).Radius(12).Clip().Children(func() {
-		preview := ui.Box(c).FillWidth().Height(360).Background(ui.Hex("#ffffff")).Label(a.tr("Drawing preview"))
+	surface := ui.Column(c.Key("board-preview-"+n.ID)).FillWidth().Background(c.Theme().Background).Border(1, c.Theme().Border).Radius(12).Clip()
+	surface.Children(func() {
+		preview := ui.Box(c).FillWidth().Height(360).Background(ui.Hex("#ffffff")).Focusable().Label(a.tr("Drawing preview"))
 		preview.Children(func() {
 			if bitmap := a.blockImage(boardPicturePath(n)); bitmap != nil {
 				ui.Image(c, bitmap).Fill().Fit(ui.Contain)
@@ -275,17 +275,26 @@ func (a *app) boardPicture(c *ui.Context, n *blocks.Node, readOnly bool) bool {
 				}
 				return false
 			})
-			ui.Row(c).FillWidth().Padding(6, 10).Gap(8).Children(func() {
-				ui.Text(c, a.tr("Drawing")).Grow(1).TextColor(c.Theme().TextMuted)
-				if ghostButton(c, a.tr("Edit drawing")).Clicked() {
-					a.openBoard(n)
+			if preview.Shortcut(0, ui.KeyEnter) {
+				a.openBoard(n)
+			}
+			// Reserve no footer: reveal a centered overlay without moving the preview.
+			ui.Row(c).Absolute().Top(12).Left(12).Right(12).Justify(ui.Center).PassThrough().Children(func() {
+				bar := ui.Row(c.Key("drawing-actions")).Padding(5).Gap(4).Background(c.Theme().Background).
+					Border(1, c.Theme().Border).Radius(10).Shadow(0, 3, 12, 0, ui.RGBA(0, 0, 0, .08)).Label(a.tr("Drawing"))
+				if !surface.Hovered() && !surface.FocusWithin() && !bar.FocusWithin() {
+					bar.Opacity(0)
 				}
-				if ghostButton(c, a.tr("Expand drawing")).Clicked() {
-					a.openBoard(n)
-					if a.board != nil {
-						a.board.expanded = true
+				bar.Children(func() {
+					edit := ghostButton(c, "").Label(a.tr("Edit drawing")).Tooltip(a.tr("Edit drawing")).Gap(7)
+					edit.Children(func() {
+						ui.Icon(c, iconDrawing()).Size(16, 16)
+						ui.Text(c, a.tr("Edit drawing")).FontSize(13)
+					})
+					if edit.Clicked() {
+						a.openBoard(n)
 					}
-				}
+				})
 			})
 		}
 	})

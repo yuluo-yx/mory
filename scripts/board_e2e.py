@@ -29,7 +29,7 @@ def exercise_board(call, nodes, act, key, root, restart):
     act("Search blocks", "setValue", text="Drawing")
     act("Insert Drawing")
     control("Board canvas")
-    act("Expand")
+    control("Back to document")
     act("Rectangle")
     drag(90, 90, 280, 220)
     act("Ellipse")

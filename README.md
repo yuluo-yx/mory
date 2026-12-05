@@ -37,7 +37,7 @@ Open **Help → Open welcome guide** for the editor tour, or read the [English g
 
 In Write mode, choose **Drawing** from the insert menu to draw shapes, connected arrows, freehand strokes, text, and local images inside a document. Boards support selection, movement, resizing, rotation, ordering, duplication, undo/redo, and expanded editing. Text uses a native input field with system input-method support.
 
-Completed edits autosave; **Done** saves and returns to the preview. The editable Mory scene is embedded in its PNG resource, which travels with document copies and exports. Keep the original PNG: external image tools may remove its scene metadata when re-encoding it. HTML/PDF exports show a static preview. Boards use Mory's own scene format; Excalidraw file import and online collaboration are not supported. The implementation uses Go and native drawing without a WebView.
+Choosing **Drawing** from the insert menu or `/` opens the expanded editor immediately, with a centered tool strip and a subtle dot grid. Completed edits autosave; **Done**, **Collapse**, and **Back to document** save and return to a clean preview. Hover over the preview to reveal **Edit drawing**, double-click it, or focus it and press Enter to edit again. The editable Mory scene is embedded in its PNG resource, which travels with document copies and exports. Keep the original PNG: external image tools may remove its scene metadata when re-encoding it. HTML/PDF exports show a static preview. Boards use Mory's own scene format; Excalidraw file import and online collaboration are not supported. The implementation uses Go and native drawing without a WebView.
 
 ## Get started
 
