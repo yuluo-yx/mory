@@ -8,6 +8,14 @@ import (
 
 const selectAllHint = "Press Ctrl+A or ⌘A again to select the entire document body"
 
+func (a *app) dismissBlockSelectionOnBlankClick(surface ui.Element) {
+	// Clicked only reports hits on this surface, leaving child editors, rows,
+	// and controls in charge of their own selection and modifier gestures.
+	if a.blockEditor != nil && a.mode == "Write" && surface.Clicked() && surface.ClickModifiers() == 0 {
+		a.blockEditor.chosen.Clear()
+	}
+}
+
 func isSelectAllInput(event ui.InputEvent) bool {
 	return event.Kind == ui.InputCommand && event.Text == "selectAll" ||
 		event.Kind == ui.InputKeyDown && event.Key == ui.KeyA && (event.Mods == ui.Cmd || event.Mods == ui.Ctrl)

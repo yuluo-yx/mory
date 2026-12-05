@@ -129,6 +129,115 @@ func TestProgressiveSelectAllIncludesFoldedAndOffscreenBlocks(t *testing.T) {
 	}
 }
 
+func TestBlockSelectionClearsOnDocumentWhitespace(t *testing.T) {
+	for _, area := range []string{"below", "between", "left-margin", "right-margin"} {
+		t.Run(area, func(t *testing.T) {
+			const source = `<p>First</p><p>Second</p>`
+			a, tt := xmlApp(t, source)
+			first, second := a.blockEditor.visibleBlocks()[0], a.blockEditor.visibleBlocks()[1]
+			click(t, tt, "Block text "+first.ID)
+			tt.Key(ui.Cmd, ui.KeyA)
+			tt.Key(ui.Cmd, ui.KeyA)
+			settleBlockDragLayout(tt)
+			if a.blockEditor.chosen.Len() != 2 {
+				t.Fatal("fixture did not select both blocks")
+			}
+			list, _ := tt.Find("Document blocks")
+			one, _ := tt.Find("Block text " + first.ID)
+			two, _ := tt.Find("Block text " + second.ID)
+			x, y := one.X+one.W/2, two.Y+two.H+30
+			switch area {
+			case "between":
+				y = (one.Y + one.H + two.Y) / 2
+			case "left-margin":
+				x, y = list.X-10, one.Y+one.H/2
+			case "right-margin":
+				x, y = list.X+list.W+10, one.Y+one.H/2
+			}
+			tt.ClickAt(x, y)
+			settleBlockDragLayout(tt)
+			if a.blockEditor.chosen.Len() != 0 {
+				t.Fatalf("%s click retained %d selected blocks", area, a.blockEditor.chosen.Len())
+			}
+			if _, ok := tt.Find("Delete selected blocks"); ok {
+				t.Fatal("selection toolbar remained after a blank click")
+			}
+			tt.Key(0, ui.KeyBackspace)
+			a.capture()
+			if a.current.Source != source {
+				t.Fatalf("blank click or subsequent delete changed the document: %q", a.current.Source)
+			}
+		})
+	}
+}
+
+func TestBlockSelectionHandleAndTextClicks(t *testing.T) {
+	a, tt := xmlApp(t, `<h1>Heading</h1><p>Editable text</p>`)
+	heading, paragraph := firstBlock(a, "h1"), firstBlock(a, "p")
+	settleBlockDragLayout(tt)
+	r, _ := tt.Find("Block text " + heading.ID)
+	tt.Move(r.X+10, r.Y+10)
+	click(t, tt, "Block actions h1")
+	if a.blockEditor.chosen.Len() != 1 || !a.blockEditor.chosen.Has(heading.ID) {
+		t.Fatal("block handle no longer selects its block")
+	}
+	tt.Key(0, ui.KeyEscape)
+	list, _ := tt.Find("Document blocks")
+	last, _ := tt.Find("Block text " + paragraph.ID)
+	tt.ClickAt(list.X+list.W/2, last.Y+last.H+30)
+	if a.blockEditor.chosen.Len() != 0 {
+		t.Fatal("blank click did not clear the handle selection")
+	}
+	click(t, tt, "Block text "+paragraph.ID)
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Command("copy")
+	if got := tt.Clipboard(); got != "Editable text" {
+		t.Fatalf("text selection copied %q", got)
+	}
+	if a.blockEditor.chosen.Len() != 0 {
+		t.Fatal("text click selected a block")
+	}
+}
+
+func TestBlockSelectionWhitespacePreservesControlsAndMultiselect(t *testing.T) {
+	a, tt := xmlApp(t, `<p>First</p><p>Second</p><p>Third</p>`)
+	nodes := a.blockEditor.visibleBlocks()
+	settleBlockDragLayout(tt)
+	// The gap next to the text belongs to the row, not the editor or its handle.
+	choose := func(index int, mods ui.Modifiers) {
+		r, ok := tt.Find("Block text " + nodes[index].ID)
+		if !ok {
+			t.Fatal("missing block text")
+		}
+		tt.ClickAtWith(mods, r.X-3, r.Y+r.H/2)
+		settleBlockDragLayout(tt)
+	}
+	choose(0, 0)
+	choose(2, ui.Cmd)
+	if a.blockEditor.chosen.Len() != 2 || !a.blockEditor.chosen.Has(nodes[0].ID) || !a.blockEditor.chosen.Has(nodes[2].ID) {
+		t.Fatal("command click did not preserve discontiguous selection")
+	}
+	choose(0, ui.Shift)
+	if a.blockEditor.chosen.Len() != 3 {
+		t.Fatal("shift click did not extend the row selection")
+	}
+	click(t, tt, "Copy blocks")
+	if a.blockEditor.chosen.Len() != 3 || !strings.Contains(tt.Clipboard(), "Second") {
+		t.Fatal("copy button lost the block selection")
+	}
+	list, _ := tt.Find("Document blocks")
+	last, _ := tt.Find("Block text " + nodes[2].ID)
+	tt.ClickAtWith(ui.Cmd, list.X+list.W/2, last.Y+last.H+30)
+	tt.RightClickAt(list.X+list.W/2, last.Y+last.H+30)
+	if a.blockEditor.chosen.Len() != 3 {
+		t.Fatal("modified or secondary blank click cleared the selection")
+	}
+	click(t, tt, "Delete selected blocks")
+	if len(a.blockEditor.visibleBlocks()) != 0 {
+		t.Fatal("delete button lost the block selection")
+	}
+}
+
 func TestEmptyBodySelectAllDoesNotSelectLaterInput(t *testing.T) {
 	a, tt := xmlApp(t, "")
 	click(t, tt, editableBody(t, a, tt))

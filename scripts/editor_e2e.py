@@ -222,7 +222,9 @@ def exercise_editor(call, nodes, act, key, root, fixtures, native_space):
              and opened_links.read_text().splitlines() == before + [destination])
         for _ in range(3):
             call("input", events=[dict(type="pointerMove", x=text_x+2, y=text_y, mods=["ctrl"])])
-        assert opened_links.read_text().splitlines() == before + [destination], "Hover opened duplicate browser tabs"
+        assert opened_links.read_text().splitlines() == before + [destination], (
+            f"Hover opened duplicate browser tabs in {mode}: before={before!r}, "
+            f"after={opened_links.read_text().splitlines()!r}")
         call("input", events=[dict(type="pointerMove", x=box["x"]+10, y=box["y"]+12)])
         assert saved(title)["source"] == original
         completed.append("external Ctrl hover / exact URL / no duplicate tabs / unchanged source: " + mode)

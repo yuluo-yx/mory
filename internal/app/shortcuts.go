@@ -83,7 +83,7 @@ func (a *app) actions() []shortcut {
 		{"Bullets", "Cmd+Shift+8", edit(func(d *richtext.Document) { d.ToggleList(richtext.Bullets) })},
 		{"Numbers", "Cmd+Shift+7", edit(func(d *richtext.Document) { d.ToggleList(richtext.Numbers) })},
 		{"Tasks", "Cmd+Shift+9", edit(func(d *richtext.Document) { d.ToggleList(richtext.Tasks) })},
-		{"Quote", "Cmd+Shift+B", edit((*richtext.Document).ToggleQuote)},
+		{"Quote", "Cmd+Shift+B", a.toggleQuote},
 		{"Code block", "Cmd+Alt+C", a.toggleCodeBlock},
 		{"Indent", "Cmd+]", edit(func(d *richtext.Document) { d.Indent(1) })},
 		{"Outdent", "Cmd+[", edit(func(d *richtext.Document) { d.Indent(-1) })},

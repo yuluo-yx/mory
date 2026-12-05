@@ -32,6 +32,7 @@ type blockField struct {
 	heightVersion uint64
 	heightValid   bool
 	lastUsed      uint64
+	restoreFocus  bool
 }
 type blockDrag struct{ ID string }
 type blockSession struct {
@@ -598,6 +599,7 @@ func (a *app) blockListView(c *ui.Context, readOnly bool) {
 		}
 	}).Grow(1).Gap(7).Label("Document blocks")
 	if !readOnly {
+		a.dismissBlockSelectionOnBlankClick(list)
 		a.updateBlockTextDrag(c, list)
 	}
 	for id, geometry := range s.textDrag.geometry {
@@ -987,6 +989,10 @@ func (a *app) blockText(c *ui.Context, n *blocks.Node, readOnly bool) {
 	if n == s.emptyBody {
 		ed.Height(180)
 	}
+	if field.restoreFocus {
+		ed.Focus()
+		field.restoreFocus = false
+	}
 	if ed.Focused() {
 		a.textFocused = true
 		s.active = n.ID
@@ -1013,6 +1019,7 @@ func (a *app) blockText(c *ui.Context, n *blocks.Node, readOnly bool) {
 	a.bindWebSearchEditor(c, ed, field.doc, nil)
 	if !readOnly {
 		a.trackAutoSpace(field.doc)
+		a.taskCheckboxControls(c, ed, field.doc, font, richTheme, 0)
 		if s.insideTable(n.ID) {
 			a.tableCellShortcuts(ed, n, field)
 		} else {

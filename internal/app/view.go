@@ -1123,6 +1123,7 @@ func (a *app) editorView(c *ui.Context) {
 	// Find-bar visibility must not replace the editor's identity or keyboard focus.
 	a.updatePageHeaderOffset(c)
 	content := ui.Row(c.Key("document-content")).Grow(1).MinHeight(0).Clip().AlignItems(ui.Stretch).Justify(a.pageAlignment())
+	a.dismissBlockSelectionOnBlankClick(content)
 	content.Draw(func(_ *ui.Painter, r ui.Rect) { a.pageViewport = r })
 	content.Children(func() {
 		// Process the title's native input before the body consumes its focus
@@ -1221,7 +1222,7 @@ func (a *app) toolbar(c *ui.Context) {
 			text, label string
 			on          bool
 			run         func()
-		}{{"B", "Bold", f.Bold == richtext.FormatOn, doc.ToggleBold}, {"I", "Italic", f.Italic == richtext.FormatOn, doc.ToggleItalic}, {"U", "Underline", f.Underline == richtext.FormatOn, doc.ToggleUnderline}, {"S", "Strikethrough", f.Strikethrough == richtext.FormatOn, doc.ToggleStrikethrough}, {"‹›", "Inline code", f.Code == richtext.FormatOn, doc.ToggleCode}, {"•", "Bullet list", f.Paragraph.List == richtext.Bullets, func() { doc.ToggleList(richtext.Bullets) }}, {"1.", "Numbered list", f.Paragraph.List == richtext.Numbers, func() { doc.ToggleList(richtext.Numbers) }}, {"☑", "Task list", f.Paragraph.List == richtext.Tasks, func() { doc.ToggleList(richtext.Tasks) }}, {"❝", "Quote", f.Paragraph.Quote, doc.ToggleQuote}, {"{}", "Code block", a.codeBlockActive(), a.toggleCodeBlock}} {
+		}{{"B", "Bold", f.Bold == richtext.FormatOn, doc.ToggleBold}, {"I", "Italic", f.Italic == richtext.FormatOn, doc.ToggleItalic}, {"U", "Underline", f.Underline == richtext.FormatOn, doc.ToggleUnderline}, {"S", "Strikethrough", f.Strikethrough == richtext.FormatOn, doc.ToggleStrikethrough}, {"‹›", "Inline code", f.Code == richtext.FormatOn, doc.ToggleCode}, {"•", "Bullet list", f.Paragraph.List == richtext.Bullets, func() { doc.ToggleList(richtext.Bullets) }}, {"1.", "Numbered list", f.Paragraph.List == richtext.Numbers, func() { doc.ToggleList(richtext.Numbers) }}, {"☑", "Task list", f.Paragraph.List == richtext.Tasks, func() { doc.ToggleList(richtext.Tasks) }}, {"❝", "Quote", a.quoteActive(), a.toggleQuote}, {"{}", "Code block", a.codeBlockActive(), a.toggleCodeBlock}} {
 			button := ghostButton(c, b.text).Label(a.tr(b.label)).Tooltip(a.tr(b.label)).KeepFocus().Padding(4, 8).Radius(5)
 			if b.on {
 				button.Background(t.Accent.Alpha(0.15)).TextColor(t.Accent).Bold()

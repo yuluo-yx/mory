@@ -27,6 +27,7 @@ from table_e2e import exercise_tables
 from export_e2e import exercise_export
 from board_e2e import exercise_board
 from selection_e2e import exercise_selection
+from task_controls_e2e import exercise_task_controls
 from library_records import note_paths, read_note
 
 
@@ -225,6 +226,8 @@ def exercise(binary, root, suite="all"):
             exercise_writing(call, nodes, act, key, root, fixtures)
         if suite in {"all", "selection"}:
             exercise_selection(call, nodes, act, key, root, fixtures)
+        if suite in {"all", "task-controls"}:
+            exercise_task_controls(call, nodes, act, key, root, fixtures)
         if suite in {"all", "find"}:
             exercise_find(call, nodes, act, key, root, fixtures)
         if suite == "editor":
@@ -618,7 +621,7 @@ def exercise(binary, root, suite="all"):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
-    parser.add_argument("--suite", choices=["all", "board", "workspace", "preferences", "writing", "selection", "find", "editor", "table", "attachment", "export"], default="all")
+    parser.add_argument("--suite", choices=["all", "board", "workspace", "preferences", "writing", "selection", "task-controls", "find", "editor", "table", "attachment", "export"], default="all")
     args = parser.parse_args()
     binary = args.binary.resolve()
     output = Path(f".cache/{args.suite}-regression" if args.suite in {"find", "selection"} else ".test-output")

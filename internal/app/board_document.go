@@ -247,7 +247,6 @@ func (a *app) expandedBoard(c *ui.Context) {
 			if ghostButton(c, a.tr("Back to document")).Clicked() {
 				a.finishBoard()
 			}
-			ui.Text(c, a.displayTitle(a.current.Title)).TextColor(c.Theme().TextMuted)
 		})
 		if a.board != nil {
 			a.boardPanel(c)
@@ -259,44 +258,58 @@ func (a *app) boardPicture(c *ui.Context, n *blocks.Node, readOnly bool) bool {
 	if !a.isBoardPicture(n) {
 		return false
 	}
-	surface := ui.Column(c.Key("board-preview-"+n.ID)).FillWidth().Background(c.Theme().Background).Border(1, c.Theme().Border).Radius(12).Clip()
-	surface.Children(func() {
-		preview := ui.Box(c).FillWidth().Height(360).Background(ui.Hex("#ffffff")).Focusable().Label(a.tr("Drawing preview"))
-		preview.Children(func() {
-			if bitmap := a.blockImage(boardPicturePath(n)); bitmap != nil {
-				ui.Image(c, bitmap).Fill().Fit(ui.Contain)
+	host := ui.Row(c.Key("board-preview-" + n.ID)).FillWidth().Justify(ui.Center)
+	state := ui.Local(host, "resize", func() boardPreviewResize { return boardPreviewResize{} })
+	host.Children(func() {
+		height := float32(max(160, min(900, n.Int("height", 360))))
+		surface := ui.Column(c).MinWidth(0).MaxWidthPercent(100).Background(c.Theme().Background).Border(1, c.Theme().Border).Radius(12).Clip()
+		if state.active {
+			surface.Width(state.width)
+			height = state.height
+		} else if n.Int("height", 0) > 0 {
+			surface.Width(float32(max(240, n.Int("width", 640))))
+		} else {
+			surface.FillWidth()
+		}
+		surface.Children(func() {
+			preview := ui.Box(c).FillWidth().Height(height).Background(c.Theme().Background).Focusable().Label(a.tr("Drawing preview"))
+			preview.Children(func() {
+				if bitmap := a.blockImage(boardPicturePath(n)); bitmap != nil {
+					ui.Image(c, bitmap).Fill().Fit(ui.Contain)
+				}
+			})
+			if !readOnly {
+				preview.HandleInput(func(e ui.InputEvent) bool {
+					if e.Kind == ui.InputPointerDown && e.Clicks == 2 {
+						a.openBoard(n)
+						return true
+					}
+					return false
+				})
+				if preview.Shortcut(0, ui.KeyEnter) {
+					a.openBoard(n)
+				}
+				// Reserve no footer: reveal a centered overlay without moving the preview.
+				ui.Row(c).Absolute().Top(12).Left(12).Right(12).Justify(ui.Center).PassThrough().Children(func() {
+					bar := ui.Row(c.Key("drawing-actions")).Padding(5).Gap(4).Background(c.Theme().Background).
+						Border(1, c.Theme().Border).Radius(10).Shadow(0, 3, 12, 0, ui.RGBA(0, 0, 0, .08)).Label(a.tr("Drawing"))
+					if !surface.Hovered() && !surface.FocusWithin() && !bar.FocusWithin() {
+						bar.Opacity(0)
+					}
+					bar.Children(func() {
+						edit := ghostButton(c, "").Label(a.tr("Edit drawing")).Tooltip(a.tr("Edit drawing")).Gap(7)
+						edit.Children(func() {
+							ui.Icon(c, iconDrawing()).Size(16, 16)
+							ui.Text(c, a.tr("Edit drawing")).FontSize(13)
+						})
+						if edit.Clicked() {
+							a.openBoard(n)
+						}
+					})
+				})
+				a.boardPreviewResizeControl(c, n, surface, preview, host, state)
 			}
 		})
-		if !readOnly {
-			preview.HandleInput(func(e ui.InputEvent) bool {
-				if e.Kind == ui.InputPointerDown && e.Clicks == 2 {
-					a.openBoard(n)
-					return true
-				}
-				return false
-			})
-			if preview.Shortcut(0, ui.KeyEnter) {
-				a.openBoard(n)
-			}
-			// Reserve no footer: reveal a centered overlay without moving the preview.
-			ui.Row(c).Absolute().Top(12).Left(12).Right(12).Justify(ui.Center).PassThrough().Children(func() {
-				bar := ui.Row(c.Key("drawing-actions")).Padding(5).Gap(4).Background(c.Theme().Background).
-					Border(1, c.Theme().Border).Radius(10).Shadow(0, 3, 12, 0, ui.RGBA(0, 0, 0, .08)).Label(a.tr("Drawing"))
-				if !surface.Hovered() && !surface.FocusWithin() && !bar.FocusWithin() {
-					bar.Opacity(0)
-				}
-				bar.Children(func() {
-					edit := ghostButton(c, "").Label(a.tr("Edit drawing")).Tooltip(a.tr("Edit drawing")).Gap(7)
-					edit.Children(func() {
-						ui.Icon(c, iconDrawing()).Size(16, 16)
-						ui.Text(c, a.tr("Edit drawing")).FontSize(13)
-					})
-					if edit.Clicked() {
-						a.openBoard(n)
-					}
-				})
-			})
-		}
 	})
 	return true
 }

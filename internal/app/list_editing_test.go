@@ -2,14 +2,159 @@ package app
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui/richtext"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/yuluo-yx/mory/internal/blocks"
 	"github.com/yuluo-yx/mory/internal/document"
 )
+
+func TestTaskCheckboxRepeatedPointerClicks(t *testing.T) {
+	for _, structured := range []bool{false, true} {
+		for _, interval := range []time.Duration{50 * time.Millisecond, time.Second} {
+			t.Run(fmt.Sprintf("structured=%t/interval=%s", structured, interval), func(t *testing.T) {
+				a := testApp(t)
+				source := "- [ ] Task text"
+				if structured {
+					source = `<checkbox>Task text</checkbox>`
+				}
+				a.createNote(source, "Task")
+				tt := ui.NewTester(a.view, 1280, 900)
+				settleBlockDragLayout(tt)
+				doc, label := a.doc, "Document editor"
+				if structured {
+					n := firstBlock(a, "checkbox")
+					doc, label = a.blockEditor.fields[n.ID].doc, "Block text "+n.ID
+				}
+				r, _ := tt.Find(label)
+				font := a.writingFont(".page")
+				theme := a.docTheme.Rich(a.pageTheme(ui.LightTheme()), font)
+				if dir := os.Getenv("MORY_TEST_IMAGES"); dir != "" {
+					saveImage(t, tt, filepath.Join(dir, fmt.Sprintf("task-marker-%t.png", structured)))
+				}
+				x := r.X + font.Size*theme.Indent*.4
+				if !structured {
+					x += documentScrollGutter
+				}
+				y := r.Y + doc.VisibleParagraphs()[0].Top + font.Size/2
+				for i := 0; i < 6; i++ {
+					tt.Advance(interval)
+					tt.ClickAt(x, y)
+					settleBlockDragLayout(tt)
+					if got := doc.Text().ParagraphStyleAt(0).Checked; got != (i%2 == 0) {
+						t.Fatalf("click %d checked=%t, want %t", i+1, got, i%2 == 0)
+					}
+					if anchor, caret := doc.Selection(); anchor != caret {
+						t.Fatalf("checkbox click selected text: %d:%d", anchor, caret)
+					}
+				}
+				click(t, tt, label)
+				tt.Key(ui.Cmd, ui.KeyA)
+				tt.Type("Edited task")
+				a.capture()
+				if !strings.Contains(a.current.Source, "Edited task") {
+					t.Fatal("checkbox handling swallowed body editing", a.current.Source)
+				}
+			})
+		}
+	}
+}
+
+func TestQuoteToolbarRepeatedToggle(t *testing.T) {
+	for _, structured := range []bool{false, true} {
+		t.Run(fmt.Sprint(structured), func(t *testing.T) {
+			a := testApp(t)
+			source := "- [ ] Task text"
+			if structured {
+				source = `<checkbox>Task text</checkbox>`
+			}
+			a.createNote(source, "Quote regression")
+			tt := ui.NewTester(a.view, 1280, 900)
+			label := "Document editor"
+			if structured {
+				label = "Block text " + firstBlock(a, "checkbox").ID
+			}
+			click(t, tt, label)
+			tt.Key(ui.Cmd, ui.KeyA)
+			for i := 0; i < 6; i++ {
+				click(t, tt, "Quote")
+				settleBlockDragLayout(tt)
+				a.capture()
+				if structured {
+					count := strings.Count(a.blockEditor.doc.Root.XML(), "<blockquote")
+					if count != (i+1)%2 {
+						t.Fatalf("toggle %d left %d quote wrappers: %s", i+1, count, a.current.Source)
+					}
+				} else if got := a.doc.Text().ParagraphStyleAt(0).Quote; got != (i%2 == 0) {
+					t.Fatalf("toggle %d quote=%t", i+1, got)
+				}
+				if a.doc.Text().ParagraphStyleAt(0).List != richtext.Tasks {
+					t.Fatal("quote toggle lost the task list")
+				}
+			}
+		})
+	}
+}
+
+func TestStructuredQuoteTogglePreservesNestedSiblings(t *testing.T) {
+	const source = `<blockquote><p>Before</p><checkbox>Task text</checkbox><blockquote><p>Nested sibling</p></blockquote></blockquote>`
+	a, tt := xmlApp(t, source)
+	n := firstBlock(a, "checkbox")
+	click(t, tt, "Block text "+n.ID)
+	tt.Key(ui.Cmd, ui.KeyA)
+	if !a.quoteActive() {
+		t.Fatal("existing quote was not active")
+	}
+	click(t, tt, "Quote")
+	settleBlockDragLayout(tt)
+	a.capture()
+	want := `<blockquote><p>Before</p></blockquote><checkbox>Task text</checkbox><blockquote><blockquote><p>Nested sibling</p></blockquote></blockquote>`
+	if got := a.blockEditor.doc.Root.XML(); got != want {
+		t.Fatalf("unquoting changed neighboring nested content: %s", got)
+	}
+	if a.quoteActive() {
+		t.Fatal("unquoted task remained active")
+	}
+	tt.Command("undo")
+	settleBlockDragLayout(tt)
+	a.capture()
+	if a.current.Source != source {
+		t.Fatalf("one undo failed to restore quote containers: %s", a.current.Source)
+	}
+	tt.Command("redo")
+	settleBlockDragLayout(tt)
+	if got := a.blockEditor.doc.Root.XML(); got != want {
+		t.Fatalf("redo failed to restore unquoted task: %s", got)
+	}
+}
+
+func TestQuoteToggleThenTypingDoesNotNest(t *testing.T) {
+	a, tt := xmlApp(t, `<checkbox>Task text</checkbox>`)
+	id := firstBlock(a, "checkbox").ID
+	click(t, tt, "Block text "+id)
+	tt.Key(ui.Cmd, ui.KeyA)
+	click(t, tt, "Quote")
+	settleBlockDragLayout(tt)
+	tt.Type("Updated task")
+	settleBlockDragLayout(tt)
+	a.capture()
+	if got := a.current.Source; strings.Count(got, "<blockquote") != 1 || !strings.Contains(got, "Updated task") {
+		t.Fatalf("continued editing nested quotes or lost selection: %s", got)
+	}
+	click(t, tt, "Quote")
+	settleBlockDragLayout(tt)
+	a.capture()
+	if strings.Contains(a.current.Source, "<blockquote") {
+		t.Fatal("quote did not turn off after typing", a.current.Source)
+	}
+}
 
 func TestSourceListPrefixOutline(t *testing.T) {
 	for _, source := range []string{

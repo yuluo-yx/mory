@@ -36,6 +36,7 @@ type nativeBoardEditor struct {
 type nativeBoardDrag struct {
 	before      board.Scene
 	mode, id    string
+	handle      int
 	start, last board.Point
 	panX, panY  float64
 	moved       bool
@@ -156,7 +157,17 @@ func (b *nativeBoardEditor) AddImage(dataURI string, w, h float64) error {
 		return fmt.Errorf("board: invalid image data or dimensions")
 	}
 	b.CommitText()
-	p := b.world(float64(b.viewport.W)/2, float64(b.viewport.H)/2)
+	// Reserve the property strip when insertion makes it visible for the first time.
+	viewportHeight := float64(b.viewport.H)
+	if len(b.selected) == 0 && (b.tool == "select" || b.tool == "hand") {
+		viewportHeight = math.Max(1, viewportHeight-54)
+	}
+	// Keep every corner reachable at the current zoom without enlarging small images.
+	if b.viewport.W > 0 && b.viewport.H > 0 {
+		scale := math.Min(1, math.Min(math.Max(1, float64(b.viewport.W)-64)/(w*b.zoom), math.Max(1, viewportHeight-64)/(h*b.zoom)))
+		w, h = w*scale, h*scale
+	}
+	p := b.world(float64(b.viewport.W)/2, viewportHeight/2)
 	e := board.Element{ID: b.id(), Kind: "image", X: p.X - w/2, Y: p.Y - h/2, W: w, H: h, Image: dataURI, Stroke: b.stroke, Fill: "none", StrokeWidth: b.width}
 	candidate := b.Scene()
 	candidate.Elements = append(candidate.Elements, e)
@@ -231,14 +242,27 @@ func (b *nativeBoardEditor) begin(ev ui.InputEvent) bool {
 		b.drag = d
 		return true
 	}
+	if b.tool == "eraser" {
+		d.mode = "erase"
+		b.drag = d
+		b.eraseBetween(p, p)
+		return true
+	}
 	if b.tool == "select" {
-		for _, e := range b.scene.Elements {
+		for i := len(b.scene.Elements) - 1; i >= 0; i-- {
+			e := b.scene.Elements[i]
 			if !b.selected[e.ID] {
 				continue
 			}
-			r := board.Bounds(e)
-			if math.Abs(p.X-r.X-r.W) < 8/b.zoom && math.Abs(p.Y-r.Y-r.H) < 8/b.zoom {
-				d.mode, d.id = "resize", e.ID
+			nearest := 9.0
+			for _, h := range nativeBoardHandles(e) {
+				distance := math.Hypot(p.X-h.point.X, p.Y-h.point.Y) * b.zoom
+				if distance < nearest {
+					nearest = distance
+					d.mode, d.id, d.handle = h.mode, e.ID, h.index
+				}
+			}
+			if d.mode != "" {
 				b.drag = d
 				return true
 			}
@@ -293,7 +317,12 @@ func (b *nativeBoardEditor) move(ev ui.InputEvent) bool {
 		return false
 	}
 	p := b.world(float64(ev.X), float64(ev.Y))
+	previous := d.last
 	d.last = p
+	if d.mode == "erase" {
+		b.eraseBetween(previous, p)
+		return true
+	}
 	dx, dy := p.X-d.start.X, p.Y-d.start.Y
 	d.moved = d.moved || math.Hypot(dx, dy)*b.zoom > 2
 	if d.mode == "pan" {
@@ -304,8 +333,11 @@ func (b *nativeBoardEditor) move(ev ui.InputEvent) bool {
 	if d.mode == "marquee" {
 		return true
 	}
-	if d.mode == "move" || d.mode == "resize" {
+	if d.mode == "move" || d.mode == "resize" || d.mode == "vertex" || d.mode == "insert" {
 		b.scene = nativeBoardClone(d.before)
+		if !d.moved {
+			return true
+		}
 	}
 	for i := range b.scene.Elements {
 		e := &b.scene.Elements[i]
@@ -319,18 +351,31 @@ func (b *nativeBoardEditor) move(ev ui.InputEvent) bool {
 			if e.ID != d.id {
 				continue
 			}
-			old := d.before.Elements[i]
-			// Scale the actual geometry, including paths drawn in reverse or loops.
-			// Rotated objects retain their angle; drag deltas use local axes.
-			lx := dx*math.Cos(old.Angle) + dy*math.Sin(old.Angle)
-			ly := -dx*math.Sin(old.Angle) + dy*math.Cos(old.Angle)
-			bounds := nativeBoardLocalBounds(old)
-			sx, sy := math.Max(8, bounds.W+lx)/math.Max(1, bounds.W), math.Max(8, bounds.H+ly)/math.Max(1, bounds.H)
-			e.X, e.Y = bounds.X+(old.X-bounds.X)*sx, bounds.Y+(old.Y-bounds.Y)*sy
-			e.W, e.H = old.W*sx, old.H*sy
-			for j, q := range old.Points {
-				e.Points[j] = board.Point{X: q.X * sx, Y: q.Y * sy}
+			nativeBoardResize(e, d.handle, dx, dy)
+		case "vertex", "insert":
+			if e.ID != d.id {
+				continue
 			}
+			// Bake rotation before changing the path bounds, so untouched vertices
+			// stay fixed even when the path's center changes.
+			points := nativeBoardWorldPoints(*e)
+			index := d.handle
+			if d.mode == "insert" {
+				mid := board.Point{X: (points[index].X + points[index+1].X) / 2, Y: (points[index].Y + points[index+1].Y) / 2}
+				index++
+				points = append(points, board.Point{})
+				copy(points[index+1:], points[index:])
+				points[index] = mid
+			}
+			points[index].X += dx
+			points[index].Y += dy
+			if index == 0 {
+				e.StartBinding = ""
+			}
+			if index == len(points)-1 {
+				e.EndBinding = ""
+			}
+			nativeBoardSetWorldPoints(e, points)
 		case "draw":
 			if e.ID != d.id {
 				continue
@@ -396,6 +441,25 @@ func (b *nativeBoardEditor) finishDrag(cancel bool) {
 				e.EndBinding = b.bind(d.last)
 			}
 		}
+	case "resize", "vertex", "insert":
+		if !d.moved {
+			b.scene = d.before
+			return
+		}
+		if d.mode == "vertex" {
+			for i := range b.scene.Elements {
+				e := &b.scene.Elements[i]
+				if e.ID != d.id || e.Kind != "arrow" {
+					continue
+				}
+				points := nativeBoardWorldPoints(*e)
+				if d.handle == 0 {
+					e.StartBinding = b.bind(points[0])
+				} else if d.handle == len(points)-1 {
+					e.EndBinding = b.bind(points[len(points)-1])
+				}
+			}
+		}
 	case "move":
 		if !d.moved {
 			// Sub-threshold pointer jitter must not silently dirty the scene.
@@ -409,6 +473,31 @@ func (b *nativeBoardEditor) finishDrag(cancel bool) {
 		}
 	}
 	b.commit()
+}
+
+// Sample the swept eraser at less than its hit radius, so fast pointer events
+// cannot skip thin strokes between their reported positions.
+func (b *nativeBoardEditor) eraseBetween(from, to board.Point) {
+	steps := int(math.Ceil(math.Hypot(to.X-from.X, to.Y-from.Y) * b.zoom / 4))
+	steps = max(1, steps)
+	kept := b.scene.Elements[:0]
+	for _, e := range b.scene.Elements {
+		erased := false
+		for step := 0; step <= steps; step++ {
+			t := float64(step) / float64(steps)
+			p := board.Point{X: from.X + (to.X-from.X)*t, Y: from.Y + (to.Y-from.Y)*t}
+			if board.Hit(e, p, 6/b.zoom) {
+				erased = true
+				break
+			}
+		}
+		if erased {
+			delete(b.selected, e.ID)
+		} else {
+			kept = append(kept, e)
+		}
+	}
+	b.scene.Elements = kept
 }
 
 func (b *nativeBoardEditor) remove() {
@@ -620,10 +709,12 @@ func (b *nativeBoardEditor) View(c *ui.Context, expanded bool, tr func(string) s
 	button := func(label string, disabled bool, fn func()) {
 		caption := tr(label)
 		symbols := map[string]string{"Undo": "↶", "Redo": "↷", "Duplicate": "⧉", "Delete": "×", "Send backward": "↓", "Bring forward": "↑", "Rotate 15°": "↻", "Zoom out": "−", "Zoom in": "+"}
+		fontSize := float32(15)
 		if symbol, ok := symbols[label]; ok {
 			caption = symbol
+			fontSize = 18
 		}
-		if ghostButton(c, caption).Label(tr(label)).Tooltip(tr(label)).Disabled(disabled).FontSize(12).Height(30).Padding(5, 9).Clicked() {
+		if ghostButton(c, caption).Label(tr(label)).Tooltip(tr(label)).Disabled(disabled).FontSize(fontSize).Height(36).MinWidth(34).Padding(6, 9).Clicked() {
 			fn()
 		}
 	}
@@ -634,7 +725,24 @@ func (b *nativeBoardEditor) View(c *ui.Context, expanded bool, tr func(string) s
 		ui.Row(c).FillWidth().Justify(ui.Center).Children(func() {
 			ui.Row(c.Key("board-tools")).Wrap().Gap(3).Padding(5).Radius(12).Background(c.Theme().Background).
 				Border(1, c.Theme().Border).Shadow(0, 4, 16, 0, ui.RGBA(0, 0, 0, .07)).Label(tr("Drawing tools")).Children(func() {
-				for _, tool := range []string{"select", "hand", "rectangle", "ellipse", "diamond", "line", "arrow", "pen", "text"} {
+				ghostButton(c, "☰").Label(tr("Board menu")).Tooltip(tr("Board menu")).FontSize(18).Size(34, 34).Padding(0).PopoverMenuButton(func(m *ui.Menu) {
+					if m.Item(tr("Reset canvas")).Chosen() {
+						b.CommitText()
+						b.scene.Elements = []board.Element{}
+						b.selected = map[string]bool{}
+						b.commit()
+					}
+					m.Submenu(tr("Canvas background"), func(m *ui.Menu) {
+						for _, color := range []struct{ name, value string }{{"White", "#ffffff"}, {"Light gray", "#f3f4f6"}, {"Light blue", "#eff6ff"}, {"Light yellow", "#fffbeb"}, {"Light pink", "#fdf2f8"}} {
+							if m.Item(tr(color.name)).Checked(b.scene.Background == color.value).Chosen() {
+								b.CommitText()
+								b.scene.Background = color.value
+								b.commit()
+							}
+						}
+					})
+				})
+				for _, tool := range []string{"select", "hand", "rectangle", "ellipse", "diamond", "line", "arrow", "pen", "eraser", "text"} {
 					name := strings.ToUpper(tool[:1]) + tool[1:]
 					toolButton := ghostButton(c.Key(tool), "").Label(tr(name)).Tooltip(tr(name)).Size(34, 34).Padding(0).AccessSelected(b.tool == tool)
 					color := c.Theme().Text
@@ -660,6 +768,7 @@ func (b *nativeBoardEditor) View(c *ui.Context, expanded bool, tr func(string) s
 		})
 		canvas := ui.Box(c.Key("board-canvas")).FillWidth().Grow(1).MinHeight(100).Clip().Radius(10).Background(ui.Hex("#ffffff")).Border(1, c.Theme().Border).Focusable().Label(tr("Board canvas"))
 		canvas.HandleInput(b.input).Draw(b.paint)
+		canvas.Children(func() { b.textInputOverlay(c, canvas, tr) })
 		if b.canvasFocus {
 			canvas.Focus()
 			b.canvasFocus = false
@@ -667,16 +776,16 @@ func (b *nativeBoardEditor) View(c *ui.Context, expanded bool, tr func(string) s
 		if len(b.selected) > 0 || (b.tool != "select" && b.tool != "hand") {
 			ui.Row(c).FillWidth().Justify(ui.Center).Children(func() {
 				ui.Row(c).Wrap().Gap(6).Padding(6, 10).Radius(10).Background(c.Theme().Surface).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, tr("Stroke")).FontSize(12)
+					ui.Text(c, tr("Stroke")).FontSize(15)
 					for _, color := range []string{"#1f2937", "#dc2626", "#2563eb", "#16a34a"} {
 						b.colorButton(c, tr("Stroke"), color, b.stroke == color, func() { b.stroke = color; b.property(func(e *board.Element) { e.Stroke = color }) })
 					}
-					ui.Text(c, tr("Fill")).FontSize(12)
+					ui.Text(c, tr("Fill")).FontSize(15)
 					for _, color := range []string{"none", "#ffffff", "#dbeafe", "#fef3c7", "#dcfce7"} {
 						b.colorButton(c, tr("Fill"), color, b.fill == color, func() { b.fill = color; b.property(func(e *board.Element) { e.Fill = color }) })
 					}
 					for _, w := range []float64{1, 2, 4, 8} {
-						if ui.Button(c, fmt.Sprintf("%g", w)).Label(fmt.Sprintf("%s %g", tr("Stroke width"), w)).Padding(4, 7).Selected(b.width == w).Clicked() {
+						if ui.Button(c, fmt.Sprintf("%g", w)).Label(fmt.Sprintf("%s %g", tr("Stroke width"), w)).FontSize(15).Height(32).MinWidth(30).Padding(5, 8).Selected(b.width == w).Clicked() {
 							b.width = w
 							b.property(func(e *board.Element) { e.StrokeWidth = w })
 						}
@@ -696,7 +805,7 @@ func (b *nativeBoardEditor) View(c *ui.Context, expanded bool, tr func(string) s
 			}
 			ui.Box(c).Grow(1)
 			button("Zoom out", b.zoom <= .25, func() { b.zoomAt(b.zoom/1.25, float64(b.viewport.W)/2, float64(b.viewport.H)/2) })
-			ui.Text(c, fmt.Sprintf("%.0f%%", b.zoom*100)).FontSize(12)
+			ui.Text(c, fmt.Sprintf("%.0f%%", b.zoom*100)).FontSize(15)
 			button("Zoom in", b.zoom >= 4, func() { b.zoomAt(b.zoom*1.25, float64(b.viewport.W)/2, float64(b.viewport.H)/2) })
 			button("Fit", false, b.fit)
 			ui.Box(c).Grow(1)
@@ -708,21 +817,7 @@ func (b *nativeBoardEditor) View(c *ui.Context, expanded bool, tr func(string) s
 			button("Done", onDone == nil, func() { b.CommitText(); onDone() })
 		})
 		if b.lastError != "" {
-			ui.Text(c, tr("This change exceeds the drawing limits and was not applied.")).FontSize(12).TextColor(c.Theme().Danger)
-		}
-		if b.textID != "" {
-			ui.Row(c.Key("board-text-row")).FillWidth().Gap(4).Children(func() {
-				input := ui.TextInput(c.Key(b.textID), &b.text).Label(tr("Board text")).Placeholder(tr("Enter text")).Grow(1).MinWidth(0)
-				if b.textFocus {
-					input.Focus()
-					b.textFocus = false
-					b.canvasFocus = false
-				}
-				if input.Submitted() {
-					b.CommitText()
-				}
-				button("Apply text", false, b.CommitText)
-			})
+			ui.Text(c, tr("This change exceeds the drawing limits and was not applied.")).FontSize(15).TextColor(c.Theme().Danger)
 		}
 	})
 }
@@ -748,6 +843,8 @@ func nativeBoardToolIcon(p *ui.Painter, r ui.Rect, tool string, color ui.Color) 
 		path.MoveTo(x+2, y+16).LineTo(x+16, y+2).LineTo(x+16, y+9).MoveTo(x+16, y+2).LineTo(x+9, y+2)
 	case "pen":
 		path.MoveTo(x+1, y+14).CubeTo(x+15, y-4, x+2, y+21, x+17, y+5)
+	case "eraser":
+		path.MoveTo(x+2, y+10).LineTo(x+10, y+2).LineTo(x+17, y+9).LineTo(x+9, y+17).LineTo(x+6, y+17).Close().MoveTo(x+6, y+6).LineTo(x+13, y+13)
 	case "text":
 		path.MoveTo(x+2, y+3).LineTo(x+16, y+3).MoveTo(x+9, y+3).LineTo(x+9, y+16).MoveTo(x+5, y+16).LineTo(x+13, y+16)
 	}
@@ -759,7 +856,7 @@ func (b *nativeBoardEditor) colorButton(c *ui.Context, kind, color string, selec
 	if color == "none" {
 		label = "×"
 	}
-	button := ui.Button(c.Key(kind+color), label).Label(kind+" "+color).Tooltip(kind+" "+color).Size(23, 23).Padding(0).Selected(selected)
+	button := ui.Button(c.Key(kind+color), label).Label(kind+" "+color).Tooltip(kind+" "+color).FontSize(18).Size(28, 28).Padding(0).Selected(selected)
 	if color != "none" {
 		button.Background(ui.Hex(color))
 	}
@@ -794,7 +891,7 @@ func (b *nativeBoardEditor) paint(p *ui.Painter, r ui.Rect) {
 		b.services.Invalidate()
 	}
 	p.Clip(r, 0, func() {
-		p.Fill(r, ui.Hex("#ffffff"), 0)
+		p.Fill(r, nativeBoardColor(b.scene.Background, "#ffffff"), 0)
 		step := 24 * b.zoom
 		// A quiet dot grid provides alignment cues without competing with shapes.
 		for x := math.Mod(b.panX, step); x < float64(r.W); x += step {
@@ -811,10 +908,29 @@ func (b *nativeBoardEditor) paint(p *ui.Painter, r ui.Rect) {
 			cx, cy := r.X+float32(b.panX+(bounds.X+bounds.W/2)*b.zoom), r.Y+float32(b.panY+(bounds.Y+bounds.H/2)*b.zoom)
 			p.Transform(ui.Rotation(float32(e.Angle*180/math.Pi)), cx, cy, func() { b.paintElement(p, e, x, y, w, h) })
 			if b.selected[e.ID] {
-				bounds := board.Bounds(e)
-				box := ui.Rect{X: r.X + float32(b.panX+bounds.X*b.zoom), Y: r.Y + float32(b.panY+bounds.Y*b.zoom), W: float32(bounds.W * b.zoom), H: float32(bounds.H * b.zoom)}
-				p.Stroke(box, ui.Hex("#2563eb"), 0, 1)
-				p.Fill(ui.Rect{X: box.X + box.W - 4, Y: box.Y + box.H - 4, W: 8, H: 8}, ui.Hex("#2563eb"), 1)
+				handles := nativeBoardHandles(e)
+				if e.Kind != "line" && e.Kind != "arrow" {
+					var outline ui.Path
+					for i, h := range handles {
+						x, y := r.X+float32(b.panX+h.point.X*b.zoom), r.Y+float32(b.panY+h.point.Y*b.zoom)
+						if i == 0 {
+							outline.MoveTo(x, y)
+						} else {
+							outline.LineTo(x, y)
+						}
+					}
+					outline.Close()
+					p.StrokePath(&outline, 1, ui.Hex("#2563eb"))
+				}
+				for _, h := range handles {
+					size := float32(10)
+					if h.mode == "insert" {
+						size = 7
+					}
+					box := ui.Rect{X: r.X + float32(b.panX+h.point.X*b.zoom) - size/2, Y: r.Y + float32(b.panY+h.point.Y*b.zoom) - size/2, W: size, H: size}
+					p.Fill(box, ui.Hex("#ffffff"), size/2)
+					p.Stroke(box, ui.Hex("#2563eb"), size/2, 1.5)
+				}
 			}
 		}
 		if d := b.drag; d != nil && d.mode == "marquee" {
@@ -823,6 +939,102 @@ func (b *nativeBoardEditor) paint(p *ui.Painter, r ui.Rect) {
 			p.Stroke(box, ui.Hex("#2563eb"), 0, 1)
 		}
 	})
+}
+
+type nativeBoardHandle struct {
+	point board.Point
+	mode  string
+	index int
+}
+
+func nativeBoardRotate(p, center board.Point, angle float64) board.Point {
+	s, c := math.Sincos(angle)
+	x, y := p.X-center.X, p.Y-center.Y
+	return board.Point{X: center.X + x*c - y*s, Y: center.Y + x*s + y*c}
+}
+
+func nativeBoardWorldPoints(e board.Element) []board.Point {
+	points := e.Points
+	if len(points) == 0 {
+		points = []board.Point{{}, {X: e.W, Y: e.H}}
+	}
+	r := nativeBoardLocalBounds(e)
+	center := board.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}
+	world := make([]board.Point, len(points))
+	for i, p := range points {
+		world[i] = nativeBoardRotate(board.Point{X: e.X + p.X, Y: e.Y + p.Y}, center, e.Angle)
+	}
+	return world
+}
+
+func nativeBoardSetWorldPoints(e *board.Element, points []board.Point) {
+	e.X, e.Y, e.Angle = points[0].X, points[0].Y, 0
+	last := points[len(points)-1]
+	e.W, e.H = last.X-e.X, last.Y-e.Y
+	e.Points = make([]board.Point, len(points))
+	for i, p := range points {
+		e.Points[i] = board.Point{X: p.X - e.X, Y: p.Y - e.Y}
+	}
+}
+
+// Drawing and hit testing share world-space handles; their screen size is zoom independent.
+func nativeBoardHandles(e board.Element) []nativeBoardHandle {
+	var handles []nativeBoardHandle
+	if e.Kind == "line" || e.Kind == "arrow" {
+		points := nativeBoardWorldPoints(e)
+		for i, p := range points {
+			handles = append(handles, nativeBoardHandle{p, "vertex", i})
+		}
+		for i := 0; i < len(points)-1; i++ {
+			p, q := points[i], points[i+1]
+			handles = append(handles, nativeBoardHandle{board.Point{X: (p.X + q.X) / 2, Y: (p.Y + q.Y) / 2}, "insert", i})
+		}
+		return handles
+	}
+	r := nativeBoardLocalBounds(e)
+	center := board.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}
+	for i, p := range []board.Point{{X: r.X, Y: r.Y}, {X: r.X + r.W, Y: r.Y}, {X: r.X + r.W, Y: r.Y + r.H}, {X: r.X, Y: r.Y + r.H}} {
+		handles = append(handles, nativeBoardHandle{nativeBoardRotate(p, center, e.Angle), "resize", i})
+	}
+	return handles
+}
+
+func nativeBoardResize(e *board.Element, corner int, dx, dy float64) {
+	old := *e
+	r := nativeBoardLocalBounds(old)
+	center := board.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}
+	s, c := math.Sincos(old.Angle)
+	lx, ly := dx*c+dy*s, -dx*s+dy*c
+	left, top := corner == 0 || corner == 3, corner < 2
+	if left {
+		lx = -lx
+	}
+	if top {
+		ly = -ly
+	}
+	w, h := math.Max(8, r.W+lx), math.Max(8, r.H+ly)
+	sx, sy := 1.0, 1.0
+	if r.W > 0 {
+		sx = w / r.W
+	}
+	if r.H > 0 {
+		sy = h / r.H
+	}
+	cx, cy := (w-r.W)/2, (h-r.H)/2
+	if left {
+		cx = -cx
+	}
+	if top {
+		cy = -cy
+	}
+	// Move the rotation center along the rotated axes to keep the opposite
+	// corner fixed in world space, including negative dimensions and pen paths.
+	newCenter := board.Point{X: center.X + cx*c - cy*s, Y: center.Y + cx*s + cy*c}
+	e.X, e.Y = newCenter.X+(old.X-center.X)*sx, newCenter.Y+(old.Y-center.Y)*sy
+	e.W, e.H = old.W*sx, old.H*sy
+	for i, p := range old.Points {
+		e.Points[i] = board.Point{X: p.X * sx, Y: p.Y * sy}
+	}
 }
 
 func nativeBoardLocalBounds(e board.Element) board.Rect {

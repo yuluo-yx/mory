@@ -183,6 +183,7 @@ func (a *app) richDocumentEditor(c *ui.Context) {
 		}
 		a.bindWebSearchEditor(c, ed, doc, nil)
 		a.trackAutoSpace(doc)
+		a.taskCheckboxControls(c, ed, doc, font, richTheme, documentScrollGutter)
 		ed.ObserveInput(func(event ui.InputEvent) { a.observeEditingAssist(doc, event); a.observeCodeFence(doc, event) })
 		a.bodyIndentShortcuts(ed, doc)
 		a.headingStartEnter(ed, doc)
