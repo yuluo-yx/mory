@@ -89,10 +89,6 @@ export function transform({ title, markdown }) {
 
 插件接收 `{ title, markdown }`，可以返回 `{ markdown }`、`{ message }` 或两者。插件在隔离的 `moejs` 运行时中执行。每个源文件最大为 1 MiB，每次运行最长 750 ms，内存上限为 32 MiB，并且不能访问文件、网络、环境变量或 Node.js API。
 
-## 性能
-
-编辑与大表格场景的实测数据、方法和适用范围见[性能对比](benchmark/performance-comparison.md)、[编辑性能报告](benchmark/performance-report.md)和[大表格阅读报告](benchmark/large-table-performance-report.md)。
-
 ## 从源码构建
 
 Mory 需要 macOS 13 或更高版本。Go 版本固定在 [`mise.toml`](mise.toml)，依赖版本锁定在 [`go.mod`](go.mod) 和 [`go.sum`](go.sum)。安装 `mise` 后执行：
@@ -110,8 +106,10 @@ mise exec -- make build ARCH=amd64  # Intel app, DMG, and checksum
 构建产物分别写入 `build/darwin-arm64/` 和 `build/darwin-amd64/`；省略 `ARCH` 时使用当前 Go 架构。GitHub Actions 会在对应架构的 macOS runner 上构建和测试，再为版本标签发布两个 DMG 及校验和。本地安装包使用 ad-hoc 签名。原生 E2E 测试和真实窗口性能测试需要已登录的 macOS 桌面会话：
 
 ```sh
-mise exec -- python3 scripts/performance.py
+mise exec -- make perf
 ```
+
+性能测试在临时目录中生成样本，运行结束后清理，并将测量结果以 JSONL 格式输出到标准输出。
 
 `make check` 执行单元测试、静态检查、原生 E2E 和 90% 合并覆盖率检查，测试使用临时文档库。
 

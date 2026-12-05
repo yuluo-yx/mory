@@ -3,7 +3,7 @@
 
 Run through mise so the Go toolchain matches the project. All binaries, fixture
 files, histories and sockets are removed on exit. JSON output can be redirected
-to a task-local file; README contains the checked-in measurements and methodology.
+to a task-local file. Default workloads are generated in the temporary directory.
 """
 import argparse
 import hashlib
@@ -152,7 +152,7 @@ def main():
     parser.add_argument("--sizes", default="102400,1048576,10485760")
     parser.add_argument("--kinds", default="prose,structured,long-line")
     parser.add_argument("--fixture-dir", type=Path,
-                        help="measure the checked-in Markdown fixtures in this directory")
+                        help="measure the Markdown fixtures in this directory")
     parser.add_argument("--fixtures", default="",
                         help="comma-separated fixture stems to select with --fixture-dir")
     parser.add_argument("--modes", default="Write,Source")

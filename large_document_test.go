@@ -1,11 +1,8 @@
 package main
 
 import (
-	"os"
 	"strings"
 	"testing"
-
-	"github.com/yuluo-yx/mory/internal/blocks"
 )
 
 func TestLargeDocumentsOpenInWriteMode(t *testing.T) {
@@ -50,29 +47,5 @@ func TestVeryLongLineUsesSourceMode(t *testing.T) {
 	a.changeMode("Read")
 	if a.mode != "Source" {
 		t.Fatalf("Read mode was not guarded: mode=%s", a.mode)
-	}
-}
-
-// Measure lossless serialization separately from rendering and capture.
-func BenchmarkStructuredSource(b *testing.B) {
-	for _, name := range []string{"structured-1m", "memory-heavy-1m"} {
-		b.Run(name, func(b *testing.B) {
-			source, err := os.ReadFile("benchmark/fixtures/" + name + ".md")
-			if err != nil {
-				b.Fatal(err)
-			}
-			doc, err := blocks.Parse(string(source), "markdown")
-			if err != nil {
-				b.Fatal(err)
-			}
-			if err := doc.Splice(doc.Root.ID, 0, 0, blocks.Paragraph("Changed")); err != nil {
-				b.Fatal(err)
-			}
-			b.ReportAllocs()
-			b.ResetTimer()
-			for b.Loop() {
-				_ = doc.Source()
-			}
-		})
 	}
 }

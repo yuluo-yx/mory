@@ -89,10 +89,6 @@ export function transform({ title, markdown }) {
 
 A plugin receives `{ title, markdown }` and may return `{ markdown }`, `{ message }`, or both. Plugins run locally in an isolated `moejs` runtime. Each source file is limited to 1 MiB, each run has a 750 ms deadline and 32 MiB memory limit, and file, network, environment, and Node.js APIs are unavailable.
 
-## Performance
-
-Measured editing and large-table workloads, methodology, and limitations are documented in the [performance comparison](benchmark/performance-comparison.md), [editing report](benchmark/performance-report.md), and [large-table report](benchmark/large-table-performance-report.md).
-
 ## Build from source
 
 Mory requires macOS 13 or later. Go is pinned in [`mise.toml`](mise.toml), and dependency versions are locked in [`go.mod`](go.mod) and [`go.sum`](go.sum). Install `mise`, then run:
@@ -109,7 +105,7 @@ mise exec -- make build ARCH=amd64  # Intel app, DMG, and checksum
 
 Build output is written to `build/darwin-arm64/` or `build/darwin-amd64/`; omitting `ARCH` selects the current Go architecture. GitHub Actions builds and tests both architectures on matching macOS runners, then publishes tagged releases with both DMGs and checksums. Local packages are ad-hoc signed. Native E2E tests and real-window performance measurements require a logged-in macOS desktop session.
 
-`make check` runs unit tests, static checks, native E2E, and the 90% combined coverage gate. Tests use a temporary library. Real-window performance measurements can be run with `mise exec -- python3 scripts/performance.py`.
+`make check` runs unit tests, static checks, native E2E, and the 90% combined coverage gate. Tests use a temporary library. Real-window performance measurements can be run with `mise exec -- make perf`. Workloads are generated in a temporary directory and removed after the run; measurements are emitted as JSONL to standard output.
 
 ## License
 
