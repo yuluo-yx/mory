@@ -23,9 +23,9 @@ SIL Open Font License 1.1 and upstream attribution are preserved verbatim in
 `resources/licenses/Luo-OFL.txt`. Luo remains a preview font; unavailable
 characters use macOS fallback fonts. Registration is local to the Mory process.
 
-The 36 interface SVGs in `internal/app/resources/icons/lucide` are copied without modification
+The 46 interface SVGs in `internal/app/resources/icons/lucide` are copied without modification
 from [`lucide-icons/lucide` commit `63ca41480af7e4a76d8d3484b9f61fcf96d90f9a`](https://github.com/lucide-icons/lucide/tree/63ca41480af7e4a76d8d3484b9f61fcf96d90f9a/icons)
-(retrieved December 3, 2026). They are embedded in the Go executable; no Lucide
+(36 icons retrieved December 3, 2026; 10 insertion-menu icons retrieved December 5, 2026). They are embedded in the Go executable; no Lucide
 JavaScript package or runtime download is required. The complete upstream
 `LICENSE` is preserved verbatim in `resources/licenses/lucide-LICENSE`, including
 the ISC license (copyright 2026 Lucide Icons and Contributors) and the inherited
@@ -37,7 +37,7 @@ Existing icon API names retain their meanings. The non-literal mappings are
 `CheckSquare` → `square-check-big`, `Bold` → `letter-b`, `Outline` →
 `text-align-start`, and `Smile` → `face-slightly-smiling`. Upstream metadata
 identifies `bold` and `smile` as aliases of those canonical filenames. All
-other names map directly to their kebab-case SVG filenames. Original 24 × 24
+other original names map directly to their kebab-case SVG filenames. Insertion-menu mappings include `Heading` → `heading-2`, `Table` → `table-2`, `Drawing` → `pencil-ruler`, `Columns` → `columns-2`, `Alarm` → `alarm-clock`, and `Pointer` → `mouse-pointer-2`. Original 24 × 24
 view boxes, dimensions and `currentColor` strokes are preserved.
 
 MyGo, moejs, purego, go-text/typesetting, and the Go x/image, x/net and x/text

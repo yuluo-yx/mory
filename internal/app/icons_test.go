@@ -54,6 +54,16 @@ func TestLucideIcons(t *testing.T) {
 		{"text-align-start", outlineSVG, iconOutline},
 		{"face-slightly-smiling", smileSVG, iconSmile},
 		{"image", imageSVG, iconImage},
+		{"heading-2", headingSVG, iconHeading},
+		{"table-2", tableSVG, iconTable},
+		{"sigma", sigmaSVG, iconSigma},
+		{"minus", minusSVG, iconMinus},
+		{"pencil-ruler", drawingSVG, iconDrawing},
+		{"columns-2", columnsSVG, iconColumns},
+		{"timer", timerSVG, iconTimer},
+		{"alarm-clock", alarmSVG, iconAlarm},
+		{"mouse-pointer-2", pointerSVG, iconPointer},
+		{"files", filesSVG, iconFiles},
 	}
 	files, err := filepath.Glob("resources/icons/lucide/*.svg")
 	if err != nil || len(files) != len(icons) {

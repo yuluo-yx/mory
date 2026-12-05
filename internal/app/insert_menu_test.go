@@ -1,6 +1,8 @@
 package app
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -27,6 +29,35 @@ func requireInsertSelection(t *testing.T, a *app, tt *ui.Tester, want string) {
 	}
 	if !tt.Focused(a.tr("Search blocks")) {
 		t.Fatal("navigation took focus away from search")
+	}
+}
+
+func TestInsertMenuIconsAndThemes(t *testing.T) {
+	for _, appearance := range []string{"Light", "Dark"} {
+		t.Run(appearance, func(t *testing.T) {
+			a := testApp(t)
+			a.lib.Settings.Appearance = appearance
+			a.lib.Settings.Language = "zh-CN"
+			a.createNote("", "Icon menu")
+			tt := ui.NewTester(a.view, 1000, 800)
+			click(t, tt, a.tr("Insert block"))
+			for _, name := range insertOptionNames {
+				icon, _ := insertOptionIcon(name, appearance == "Dark", ui.Hex("#444444"))
+				if icon == nil || len(icon.Unsupported()) != 0 {
+					t.Fatalf("unsupported insertion icon: %s", name)
+				}
+			}
+			if dir := os.Getenv("MORY_TEST_IMAGES"); dir != "" {
+				saveImage(t, tt, filepath.Join(dir, "insert-icons-"+appearance+".png"))
+			}
+			for _, name := range insertOptionNames {
+				tt.Key(0, ui.KeyDown)
+				requireInsertSelection(t, a, tt, name)
+			}
+			if dir := os.Getenv("MORY_TEST_IMAGES"); dir != "" {
+				saveImage(t, tt, filepath.Join(dir, "insert-icons-bottom-"+appearance+".png"))
+			}
+		})
 	}
 }
 

@@ -83,6 +83,26 @@ var (
 	smileSVG []byte
 	//go:embed resources/icons/lucide/image.svg
 	imageSVG []byte
+	//go:embed resources/icons/lucide/heading-2.svg
+	headingSVG []byte
+	//go:embed resources/icons/lucide/table-2.svg
+	tableSVG []byte
+	//go:embed resources/icons/lucide/sigma.svg
+	sigmaSVG []byte
+	//go:embed resources/icons/lucide/minus.svg
+	minusSVG []byte
+	//go:embed resources/icons/lucide/pencil-ruler.svg
+	drawingSVG []byte
+	//go:embed resources/icons/lucide/columns-2.svg
+	columnsSVG []byte
+	//go:embed resources/icons/lucide/timer.svg
+	timerSVG []byte
+	//go:embed resources/icons/lucide/alarm-clock.svg
+	alarmSVG []byte
+	//go:embed resources/icons/lucide/mouse-pointer-2.svg
+	pointerSVG []byte
+	//go:embed resources/icons/lucide/files.svg
+	filesSVG []byte
 )
 
 var (
@@ -122,4 +142,14 @@ var (
 	iconOutline       = sync.OnceValue(func() *ui.SVG { return ui.MustParseSVG(outlineSVG) })
 	iconSmile         = sync.OnceValue(func() *ui.SVG { return ui.MustParseSVG(smileSVG) })
 	iconImage         = sync.OnceValue(func() *ui.SVG { return ui.MustParseSVG(imageSVG) })
+	iconHeading       = sync.OnceValue(func() *ui.SVG { return ui.MustParseSVG(headingSVG) })
+	iconTable         = sync.OnceValue(func() *ui.SVG { return ui.MustParseSVG(tableSVG) })
+	iconSigma         = sync.OnceValue(func() *ui.SVG { return ui.MustParseSVG(sigmaSVG) })
+	iconMinus         = sync.OnceValue(func() *ui.SVG { return ui.MustParseSVG(minusSVG) })
+	iconDrawing       = sync.OnceValue(func() *ui.SVG { return ui.MustParseSVG(drawingSVG) })
+	iconColumns       = sync.OnceValue(func() *ui.SVG { return ui.MustParseSVG(columnsSVG) })
+	iconTimer         = sync.OnceValue(func() *ui.SVG { return ui.MustParseSVG(timerSVG) })
+	iconAlarm         = sync.OnceValue(func() *ui.SVG { return ui.MustParseSVG(alarmSVG) })
+	iconPointer       = sync.OnceValue(func() *ui.SVG { return ui.MustParseSVG(pointerSVG) })
+	iconFiles         = sync.OnceValue(func() *ui.SVG { return ui.MustParseSVG(filesSVG) })
 )

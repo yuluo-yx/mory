@@ -114,7 +114,7 @@ func (a *app) insertMenu(c *ui.Context) {
 					if name == "Image or attachment…" {
 						label = a.tr(name)
 					}
-					button := ghostButton(c.Key(name), a.tr(name)).FillWidth().Height(36).Justify(ui.Start).TextAlign(ui.Start).
+					button := ghostButton(c.Key(name), "").FillWidth().Height(36).Justify(ui.Start).TextAlign(ui.Start).Gap(10).
 						Role(ui.RoleOption).Label(label).Disabled(a.current == nil).KeepFocus().TabStop(false)
 					if pointerMoved && button.Hovered() && navigation.selected != name {
 						navigation.selected = name
@@ -130,6 +130,11 @@ func (a *app) insertMenu(c *ui.Context) {
 							navigation.reveal = false
 						}
 					}
+					button.Children(func() {
+						icon, color := insertOptionIcon(name, c.Theme().Dark, c.Theme().Text)
+						ui.Icon(c, icon).Size(18, 18).Shrink(0).TextColor(color)
+						ui.Text(c, a.tr(name)).SingleLine().Grow(1).MinWidth(0)
+					})
 					if button.Clicked() {
 						navigation.pending = name
 					}
