@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="resources/icon.png" width="96" alt="Mory icon">
+  <img src="internal/app/resources/icon.png" width="96" alt="Mory icon">
 </p>
 
 <h1 align="center">Mory</h1>
@@ -31,7 +31,7 @@ Mory is a native macOS writing app for Markdown, MDX, and Feishu/Lark DocxXML do
 - The **yuluo** theme, custom CSS, light and dark appearance, and English and Simplified Chinese UI.
 - Import files or folders; export Markdown, DocxXML, self-contained HTML, or PDF.
 
-Open **Help → Open welcome guide** for the editor tour, or read the [English guide](resources/welcome.md) and [Chinese guide](resources/welcome.zh-CN.md). Use **Settings** to customize the editor, theme, and keyboard shortcuts.
+Open **Help → Open welcome guide** for the editor tour, or read the [English guide](internal/app/resources/welcome.md) and [Chinese guide](internal/app/resources/welcome.zh-CN.md). Use **Settings** to customize the editor, theme, and keyboard shortcuts.
 
 ## Native boards (development version)
 
@@ -106,6 +106,15 @@ mise exec -- make build ARCH=amd64  # Intel app, DMG, and checksum
 Build output is written to `build/darwin-arm64/` or `build/darwin-amd64/`; omitting `ARCH` selects the current Go architecture. GitHub Actions builds and tests both architectures on matching macOS runners, then publishes tagged releases with both DMGs and checksums. Local packages are ad-hoc signed. Native E2E tests and real-window performance measurements require a logged-in macOS desktop session.
 
 `make check` runs unit tests, static checks, native E2E, and the 90% combined coverage gate. Tests use a temporary library. Real-window performance measurements can be run with `mise exec -- make perf`. Workloads are generated in a temporary directory and removed after the run; measurements are emitted as JSONL to standard output.
+
+## Source layout
+
+- `main.go` embeds the packaging metadata and starts the application.
+- `internal/app/` owns the native windows, editor interactions, settings, and their tests. Embedded icons, translations, and welcome guides live in `internal/app/resources/`.
+- Other `internal/` packages own document parsing, block models, drawing scenes, library storage, exports, plugins, and platform integrations. They do not depend on the application package.
+- `scripts/` contains native E2E and performance tools; `resources/` contains README screenshots and license notices.
+
+Run build and test commands from the repository root. Tests live next to their implementation; the root entry point remains compatible with `go run .` and the MyGo packager.
 
 ## License
 

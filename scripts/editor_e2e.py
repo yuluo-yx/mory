@@ -512,7 +512,7 @@ def exercise_editor(call, nodes, act, key, root, fixtures, native_space):
         key("Up")
         option = control("Insert " + name)
         assert option_selected(option), (name, option)
-    option_names = ("Heading", "Bullet list", "To-do list", "Quote", "Code block", "Callout", "Table", "Math", "Divider",
+    option_names = ("Heading", "Bullet list", "To-do list", "Quote", "Code block", "Callout", "Table", "Math", "Divider", "Drawing",
                     "Image or attachment…", "Columns", "Countdown", "Inline equation", "Reminder", "Button", "Document link", "Child pages")
     for name in option_names[1:]:
         key("Down")

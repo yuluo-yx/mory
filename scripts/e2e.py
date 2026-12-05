@@ -248,7 +248,7 @@ def exercise(binary, root, suite="all"):
             time.sleep(0.05)
         guide = next(read_note(p) for p in note_paths(root / "library" / "notes")
                      if read_note(p)["title"] == "Welcome to Mory")
-        assert guide["source"] == (Path(__file__).resolve().parent.parent / "resources" / "welcome.md").read_text()
+        assert guide["source"] == (Path(__file__).resolve().parent.parent / "internal" / "app" / "resources" / "welcome.md").read_text()
         assert (root / "library" / "assets" / "mory-welcome.png").read_bytes().startswith(b"\x89PNG")
         call("menu", path=["File", "New note"])
         time.sleep(0.1)

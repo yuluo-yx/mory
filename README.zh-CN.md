@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="resources/icon.png" width="96" alt="Mory 图标">
+  <img src="internal/app/resources/icon.png" width="96" alt="Mory 图标">
 </p>
 
 <h1 align="center">Mory</h1>
@@ -31,7 +31,7 @@ Mory 是一款原生 macOS 写作应用，支持 Markdown、MDX 和飞书/Lark D
 - **yuluo** 主题、自定义 CSS、浅色和深色外观、中英文界面。
 - 导入文件或文件夹，导出 Markdown、DocxXML、自包含 HTML 或 PDF。
 
-从 **帮助 → 打开欢迎指南** 查看编辑器介绍，也可阅读[英文指南](resources/welcome.md)和[中文指南](resources/welcome.zh-CN.md)。编辑器、主题和快捷键均可在 **设置** 中调整。
+从 **帮助 → 打开欢迎指南** 查看编辑器介绍，也可阅读[英文指南](internal/app/resources/welcome.md)和[中文指南](internal/app/resources/welcome.zh-CN.md)。编辑器、主题和快捷键均可在 **设置** 中调整。
 
 ## 原生画板（开发中版本）
 
@@ -112,6 +112,15 @@ mise exec -- make perf
 性能测试在临时目录中生成样本，运行结束后清理，并将测量结果以 JSONL 格式输出到标准输出。
 
 `make check` 执行单元测试、静态检查、原生 E2E 和 90% 合并覆盖率检查，测试使用临时文档库。
+
+## 源码结构
+
+- `main.go` 嵌入打包元数据并启动应用。
+- `internal/app/` 管理原生窗口、编辑器交互、设置及对应测试；嵌入的图标、翻译和欢迎指南位于 `internal/app/resources/`。
+- 其他 `internal/` 包分别负责文档解析、块模型、画板场景、文档库存储、导出、插件和平台集成，不依赖应用包。
+- `scripts/` 存放原生 E2E 和性能工具；`resources/` 存放 README 截图及许可证声明。
+
+在仓库根目录执行构建和测试命令。测试与实现放在同一包中，根目录入口继续兼容 `go run .` 和 MyGo 打包工具。
 
 ## 许可证
 

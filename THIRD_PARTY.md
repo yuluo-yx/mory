@@ -23,7 +23,7 @@ SIL Open Font License 1.1 and upstream attribution are preserved verbatim in
 `resources/licenses/Luo-OFL.txt`. Luo remains a preview font; unavailable
 characters use macOS fallback fonts. Registration is local to the Mory process.
 
-The 36 interface SVGs in `resources/icons/lucide` are copied without modification
+The 36 interface SVGs in `internal/app/resources/icons/lucide` are copied without modification
 from [`lucide-icons/lucide` commit `63ca41480af7e4a76d8d3484b9f61fcf96d90f9a`](https://github.com/lucide-icons/lucide/tree/63ca41480af7e4a76d8d3484b9f61fcf96d90f9a/icons)
 (retrieved December 3, 2026). They are embedded in the Go executable; no Lucide
 JavaScript package or runtime download is required. The complete upstream

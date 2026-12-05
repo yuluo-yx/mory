@@ -3,7 +3,7 @@
   "identifier": "io.github.yuluo-yx.mory",
   "version": "0.0.4",
   "description": "A thoughtful, local writing space for macOS.",
-  "icon": "resources/icon.png",
+  "icon": "internal/app/resources/icon.png",
   "license": "MIT",
   "out": "build",
   "fileAssociations": [
