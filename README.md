@@ -33,20 +33,7 @@ Mory is a native macOS writing app for Markdown, MDX, and Feishu/Lark DocxXML do
 
 Open **Help → Open welcome guide** for the editor tour, or read the [English guide](internal/app/resources/welcome.md) and [Chinese guide](internal/app/resources/welcome.zh-CN.md). Use **Settings** to customize the editor, theme, and keyboard shortcuts.
 
-## Native boards (development version)
-
-In Write mode, choose **Drawing** from the insert menu to draw shapes, connected arrows, freehand strokes, text, and local images inside a document. Boards support selection, movement, resizing, rotation, ordering, duplication, undo/redo, and expanded editing. Drag corner handles to resize selected objects. Lines and arrows have draggable endpoints and interior nodes; drag a segment midpoint to add a bend. Text uses a nearby native input field with system input-method support, and imported images initially fit the visible canvas. The **Eraser** removes whole objects by clicking or dragging, with undo support. The board menu provides **Reset canvas** and **Canvas background**; resetting preserves the background, and both actions support undo.
-
-Choosing **Drawing** from the insert menu or `/` opens the expanded editor immediately, with a centered tool strip and a subtle dot grid. Completed edits autosave; **Done**, **Collapse**, and **Back to document** save and return to a clean preview. Hover over the preview to reveal **Edit drawing** and a bottom-right resize handle. Drag the handle to change its document width and height; double-click the preview, or focus it and press Enter, to edit again. The editable Mory scene is embedded in its PNG resource, which travels with document copies and exports. Keep the original PNG: external image tools may remove its scene metadata when re-encoding it. HTML/PDF exports show a static preview. Boards use Mory's own scene format; Excalidraw file import and online collaboration are not supported. The implementation uses Go and native drawing without a WebView.
-
 ## Get started
-
-Download **Mory 0.0.4** for your Mac:
-
-| Mac | Installer |
-| --- | --- |
-| Apple Silicon (M-series) | [macOS arm64](https://github.com/yuluo-yx/mory/releases/download/v0.0.4/mory-0.0.4-macos-arm64.dmg) |
-| Intel (x86_64) | [macOS amd64](https://github.com/yuluo-yx/mory/releases/download/v0.0.4/mory-0.0.4-macos-amd64.dmg) |
 
 [Release notes](https://github.com/yuluo-yx/mory/releases/tag/v0.0.4) · [SHA-256 checksums](https://github.com/yuluo-yx/mory/releases/download/v0.0.4/SHA256SUMS). Open the DMG and drag Mory to Applications. Packages are ad-hoc signed and not notarized by Apple; if macOS blocks the first launch, confirm **Open Anyway** in **System Settings → Privacy & Security**.
 

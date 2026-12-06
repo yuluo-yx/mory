@@ -33,20 +33,7 @@ Mory 是一款原生 macOS 写作应用，支持 Markdown、MDX 和飞书/Lark D
 
 从 **帮助 → 打开欢迎指南** 查看编辑器介绍，也可阅读[英文指南](internal/app/resources/welcome.md)和[中文指南](internal/app/resources/welcome.zh-CN.md)。编辑器、主题和快捷键均可在 **设置** 中调整。
 
-## 原生画板（开发中版本）
-
-在写作模式通过插入菜单选择「画板」，即可在正文中绘制矩形、椭圆、菱形、线条、连接箭头、自由笔迹、文字和图片。画板支持多选、移动、缩放、旋转、层级调整、复制、撤销重做，以及展开编辑。选中对象后可拖动四角调整大小；线条和箭头可拖动端点与中间节点，拖动线段中点可增加转折点。使用「文字」工具后，在文字旁的原生输入框中输入并应用；从本机导入的图片会先适配可见画布。「橡皮擦」按对象擦除，支持点击或连续拖动，并可撤销。画板菜单提供「重置画布」和「画布背景」；重置保留背景，两项操作均可撤销。
-
-通过插入菜单或 `/` 选择「画板」后，直接打开展开编辑器，顶部居中显示工具栏，画布使用淡色点阵背景。编辑完成的操作会自动保存；「完成」「收起」和「返回文稿」均会保存并返回简洁的正文预览。悬停预览可显示「编辑画板」和右下角的尺寸手柄，拖动手柄可调整正文内画板的宽高；也可双击预览，或聚焦后按 Enter 重新编辑。画板内容及 PNG 预览保存在同一个资源中，复制和导出文稿时一并携带。图片编辑软件若重新编码 PNG，可能移除可编辑场景，因此应保留原始资源。HTML/PDF 展示静态画面。此版本使用 Mory 自有场景格式，不支持直接导入 Excalidraw 文件，也不包含在线协作。画板完全使用 Go 和原生绘制，不创建 WebView。
-
 ## 快速开始
-
-根据 Mac 的芯片下载 **Mory 0.0.4**：
-
-| Mac 类型 | 安装包 |
-| --- | --- |
-| Apple Silicon（M 系列） | [macOS arm64](https://github.com/yuluo-yx/mory/releases/download/v0.0.4/mory-0.0.4-macos-arm64.dmg) |
-| Intel（x86_64） | [macOS amd64](https://github.com/yuluo-yx/mory/releases/download/v0.0.4/mory-0.0.4-macos-amd64.dmg) |
 
 [发布说明](https://github.com/yuluo-yx/mory/releases/tag/v0.0.4) · [SHA-256 校验和](https://github.com/yuluo-yx/mory/releases/download/v0.0.4/SHA256SUMS)。打开 DMG，将 Mory 拖入“应用程序”。安装包使用 ad-hoc 签名，尚未经过 Apple 公证；如果 macOS 拦截首次启动，可在 **系统设置 → 隐私与安全性** 中确认“仍要打开”。
 
