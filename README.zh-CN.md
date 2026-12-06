@@ -103,7 +103,7 @@ mise exec -- make build ARCH=arm64  # Apple Silicon app, DMG, and checksum
 mise exec -- make build ARCH=amd64  # Intel app, DMG, and checksum
 ```
 
-构建产物分别写入 `build/darwin-arm64/` 和 `build/darwin-amd64/`；省略 `ARCH` 时使用当前 Go 架构。GitHub Actions 会在对应架构的 macOS runner 上构建和测试，再为版本标签发布两个 DMG 及校验和。本地安装包使用 ad-hoc 签名。原生 E2E 测试和真实窗口性能测试需要已登录的 macOS 桌面会话：
+构建产物分别写入 `build/darwin-arm64/` 和 `build/darwin-amd64/`；省略 `ARCH` 时使用当前 Go 架构。向 `main` 推送代码或提交 PR 时，GitHub Actions 会构建和测试 macOS ARM64 版本。发布时，打开 **Actions → macOS → Run workflow**，选择源码分支，并在必填的 `version` 中输入 `1.2.3` 或 `v1.2.3`。工作流会将输入版本写入本次构建的应用配置；若 `v1.2.3` 标签不存在，则在所选提交上创建该标签，随后仅发布 `mory-1.2.3-macos-arm64.dmg` 和 `SHA256SUMS`，并自动生成发布说明。每次发布应使用新的版本号。本地安装包使用 ad-hoc 签名。原生 E2E 测试和真实窗口性能测试需要已登录的 macOS 桌面会话：
 
 ```sh
 mise exec -- make perf

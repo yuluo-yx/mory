@@ -103,7 +103,7 @@ mise exec -- make build ARCH=arm64  # Apple Silicon app, DMG, and checksum
 mise exec -- make build ARCH=amd64  # Intel app, DMG, and checksum
 ```
 
-Build output is written to `build/darwin-arm64/` or `build/darwin-amd64/`; omitting `ARCH` selects the current Go architecture. GitHub Actions builds and tests both architectures on matching macOS runners, then publishes tagged releases with both DMGs and checksums. Local packages are ad-hoc signed. Native E2E tests and real-window performance measurements require a logged-in macOS desktop session.
+Build output is written to `build/darwin-arm64/` or `build/darwin-amd64/`; omitting `ARCH` selects the current Go architecture. GitHub Actions builds and tests macOS ARM64 on pushes to `main` and pull requests. To publish a release, open **Actions → macOS → Run workflow**, select the source branch, and enter the required `version` as `1.2.3` or `v1.2.3`. The workflow applies that version to the application, creates the `v1.2.3` tag at the selected commit if it does not exist, and publishes only `mory-1.2.3-macos-arm64.dmg` and `SHA256SUMS`, with automatically generated release notes. Use a new version for each release. Local packages are ad-hoc signed. Native E2E tests and real-window performance measurements require a logged-in macOS desktop session.
 
 `make check` runs unit tests, static checks, native E2E, and the 90% combined coverage gate. Tests use a temporary library. Real-window performance measurements can be run with `mise exec -- make perf`. Workloads are generated in a temporary directory and removed after the run; measurements are emitted as JSONL to standard output.
 
