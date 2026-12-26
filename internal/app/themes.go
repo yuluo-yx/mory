@@ -129,9 +129,40 @@ func (a *app) namedColor(kind, name string, fallback ui.Color) ui.Color {
 
 func (a *app) themeControls(c *ui.Context) {
 	settingsGroup(c, a.tr("Writing style"), func() {
-		settingsRow(c, a.tr("Writing style"), "", func() { a.writingStyleControl(c) })
+		ui.Row(c).FillWidth().Padding(20).Wrap().Gap(16).AlignItems(ui.Center).Children(func() {
+			a.themeSummary(c)
+			ui.Row(c).Shrink(0).Gap(8).AlignItems(ui.Center).Children(func() {
+				if ui.Button(c, a.tr("Duplicate theme")).Height(32).Radius(7).Disabled(a.docTheme == nil).Clicked() {
+					a.editTheme(strings.ToLower(a.lib.Settings.Theme) + "-copy")
+				}
+				edit := ui.PrimaryButton(c, "").Height(32).Radius(7).Disabled(a.docTheme == nil)
+				if iconTextButton(c, edit, iconCode(), a.tr("Edit CSS")).Clicked() {
+					a.editTheme(a.lib.Settings.Theme)
+				}
+			})
+		})
 		settingsDivider(c)
-		ui.Column(c).FillWidth().Padding(16, 20).Gap(12).Children(func() { a.themeActions(c) })
+		a.themeActions(c)
+	})
+}
+
+func (a *app) themeSummary(c *ui.Context) {
+	t := c.Theme()
+	page := a.pageTheme(t)
+	ui.Row(c).Basis(300).Grow(1).Gap(14).AlignItems(ui.Center).Children(func() {
+		ui.Column(c).Size(52, 60).Shrink(0).Center().Gap(4).Radius(8).Background(page.Background).
+			Border(1, t.Border).Clip().AccessHidden(true).Children(func() {
+			ui.Text(c, "Aa").Font(a.writingFont(".page").Family).FontSize(23).TextColor(page.Text).SingleLine()
+			ui.Box(c).Size(30, 2).Radius(1).Background(page.Accent)
+			ui.Box(c).Size(30, 2).Radius(1).Background(page.Text.Alpha(0.22))
+		})
+		ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
+			a.writingStyleControl(c)
+			ui.Text(c, a.tr("Customize fonts, colors, and spacing with CSS.")).FontSize(13).TextColor(t.TextMuted).FillWidth()
+			if a.docTheme != nil && len(a.docTheme.Warnings) > 0 {
+				ui.Textf(c, a.tr("%d unsupported or invalid declarations"), len(a.docTheme.Warnings)).FontSize(12).TextColor(t.TextMuted).FillWidth()
+			}
+		})
 	})
 }
 
@@ -146,43 +177,44 @@ func (a *app) writingStyleControl(c *ui.Context) {
 			a.reloadTheme()
 		}
 	} else {
-		ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, doctheme.DefaultName).Label(a.tr("Writing style")).Value(doctheme.DefaultName)
-			ui.Text(c, a.tr("Built-in theme")).FontSize(c.Theme().FontSize - 1).TextColor(c.Theme().TextMuted)
+		t := c.Theme()
+		kind := a.tr("Built-in theme")
+		if !a.themeStamp.IsZero() {
+			kind = a.tr("Custom theme")
+		}
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, doctheme.DefaultName).Label(a.tr("Writing style")).Value(doctheme.DefaultName).FontSize(17).Bold()
+			ui.Text(c, kind).FontSize(11).Padding(3, 7).Radius(5).Background(t.SurfaceHover.Alpha(0.65)).TextColor(t.TextMuted.Mix(t.Text, 0.25))
 		})
 	}
 }
 
+func (a *app) editTheme(name string) {
+	a.cssName, a.cssText = name, a.docTheme.Source
+	a.cssOpen, a.settingsOpen = true, false
+}
+
 func (a *app) themeActions(c *ui.Context) {
-	ui.Text(c, a.tr("Make it yours with CSS. Edit this style or import your own stylesheet.")).FillWidth().FontSize(c.Theme().FontSize - 1).TextColor(c.Theme().TextMuted)
-	ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
-		if ui.Button(c, a.tr("Edit CSS")).Clicked() {
-			a.cssName = a.lib.Settings.Theme
-			a.cssText = a.docTheme.Source
-			a.cssOpen = true
-			a.settingsOpen = false
+	t := c.Theme()
+	action := func(label string) ui.Element {
+		btn := ghostButton(c, label).Padding(6, 8).FontSize(13)
+		if btn.Hovered() {
+			btn.Background(t.SurfaceHover)
 		}
-		if ui.Button(c, a.tr("Duplicate theme")).Clicked() {
-			a.cssName = strings.ToLower(a.lib.Settings.Theme) + "-copy"
-			a.cssText = a.docTheme.Source
-			a.cssOpen = true
-			a.settingsOpen = false
-		}
-		if ui.Button(c, a.tr("Import CSS…")).Clicked() {
-			a.chooseTheme()
-		}
-	})
-	ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
-		if ui.Button(c, a.tr("Reset theme")).Clicked() {
-			a.resetTheme()
-		}
-		if ui.Button(c, a.tr("Open themes folder")).Clicked() {
+		return btn
+	}
+	ui.Row(c).FillWidth().Padding(10, 12).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+		if iconTextButton(c, action(""), iconFolder(), a.tr("Open themes folder")).Clicked() {
 			a.reveal(filepath.Join(a.lib.Dir, "themes"))
 		}
+		if iconTextButton(c, action(""), iconDownload(), a.tr("Import CSS…")).Clicked() {
+			a.chooseTheme()
+		}
+		ui.Box(c).Grow(1)
+		if action(a.tr("Reset theme")).TextColor(t.TextMuted).Clicked() {
+			a.resetTheme()
+		}
 	})
-	if a.docTheme != nil && len(a.docTheme.Warnings) > 0 {
-		ui.Textf(c, a.tr("%d unsupported or invalid declarations"), len(a.docTheme.Warnings)).FontSize(c.Theme().FontSize - 2).TextColor(c.Theme().TextMuted)
-	}
 }
 
 func (a *app) themeOverlay(c *ui.Context) {

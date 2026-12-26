@@ -3,8 +3,34 @@ package app
 import (
 	"time"
 
+	"github.com/egoist/mygo/ui"
 	"github.com/yuluo-yx/mory/internal/library"
 )
+
+func (a *app) trashRetentionText(c *ui.Context) ui.Element {
+	t := c.Theme()
+	days := int(library.TrashRetention / (24 * time.Hour))
+	details := a.tr("This includes child notes. Mory Trash is separate from the system Trash.")
+	return ui.Text(c, a.trf("Items in Trash are permanently deleted after %d days.", days)).
+		FontSize(12).TextColor(t.TextMuted.Mix(t.Text, 0.15)).Tooltip(details).Description(details)
+}
+
+func (a *app) trashBar(c *ui.Context) {
+	t := c.Theme()
+	ui.Row(c).FillWidth().MinHeight(30).Padding(0, 8, 0, 4).Gap(8).AlignItems(ui.Center).Children(func() {
+		ui.Icon(c, iconClock()).Size(15, 15).TextColor(t.TextMuted)
+		a.trashRetentionText(c).MinWidth(0)
+		ui.Box(c).Grow(1)
+		empty := ghostButton(c, "").Height(28).FontSize(12).TextColor(t.Danger.Mix(t.Text, 0.18))
+		empty.Background(t.Danger.Alpha(0.08))
+		if empty.Hovered() {
+			empty.Background(t.Danger.Alpha(0.16))
+		}
+		if iconTextButton(c, empty, iconTrash(), a.tr("Empty Trash…")).Clicked() {
+			a.emptyTrashOpen = true
+		}
+	})
+}
 
 // Route every document-actions entry point through the current library state.
 // Deleted records never expose metadata editing, even through a stale card.

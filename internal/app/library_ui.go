@@ -168,76 +168,96 @@ func (a *app) endSelection() {
 
 func (a *app) batchBar(c *ui.Context, notes []*library.Note) {
 	t := c.Theme()
-	if !a.selecting && (a.section != "Trash" || len(notes) == 0) {
-		return
+	trash := a.section == "Trash"
+	bar := ui.Row(c).FillWidth().Wrap().Gap(10).AlignItems(ui.Center)
+	doneBackground := t.Background
+	if trash {
+		bar.MinHeight(30).Padding(0, 8, 0, 21)
+		doneBackground = t.Surface
+	} else {
+		bar.Padding(6, 14).Radius(8).Background(t.Surface).Border(1, t.Border.Alpha(0.7))
 	}
-
-	ui.Row(c).FillWidth().Wrap().Padding(6, 14).Radius(8).Background(t.Surface).Border(1, t.Border.Alpha(0.7)).Gap(10).AlignItems(ui.Center).Children(func() {
-		if a.selecting {
-			selectedCount := 0
-			for _, n := range notes {
-				if a.selected[n.ID] {
-					selectedCount++
-				}
+	bar.Children(func() {
+		count := a.selectAllControl(c, notes)
+		selected := ui.Textf(c, a.tr("%d selected"), count).FontSize(12)
+		ui.Box(c).Height(14).Width(1).Background(t.Border)
+		if trash {
+			selected.TextColor(t.TextMuted.Mix(t.Text, 0.15))
+			restore := ui.PrimaryButton(c, a.tr("Restore selected")).Height(28).Padding(0, 12).FontSize(12).Radius(6)
+			if count == 0 {
+				restore.Disabled(true).Background(t.Surface).TextColor(t.Text)
 			}
-			allSelected := len(notes) > 0 && selectedCount == len(notes)
-			selectLabel := "Select all"
-			if allSelected {
-				selectLabel = "Deselect all"
+			if restore.Clicked() {
+				a.batch("Restore")
 			}
-			if ghostButton(c, a.tr(selectLabel)).Padding(4, 8).Radius(5).Disabled(len(notes) == 0).Clicked() {
-				for _, n := range notes {
-					if allSelected {
-						delete(a.selected, n.ID)
-					} else {
-						a.selected[n.ID] = true
-					}
-				}
-				selectedCount = len(notes)
-				if allSelected {
-					selectedCount = 0
-				}
+		} else {
+			selected.Bold().TextColor(t.Accent)
+			if ghostButton(c, a.tr("Duplicate selected")).Padding(4, 8).Radius(5).Disabled(count == 0).Clicked() {
+				a.batch("Duplicate")
 			}
-			ui.Textf(c, a.tr("%d selected"), selectedCount).FontSize(12).Bold().TextColor(t.Accent)
-			ui.Box(c).Height(14).Width(1).Background(t.Border)
-			if a.section == "Trash" {
-				if ghostButton(c, a.tr("Restore selected")).Padding(4, 8).Radius(5).Disabled(selectedCount == 0).Clicked() {
-					a.batch("Restore")
-				}
-			} else {
-				if ghostButton(c, a.tr("Duplicate selected")).Padding(4, 8).Radius(5).Disabled(selectedCount == 0).Clicked() {
-					a.batch("Duplicate")
-				}
-				if ghostButton(c, a.tr("Move selected…")).Padding(4, 8).Radius(5).Disabled(selectedCount == 0).Clicked() {
-					a.batchMove = true
-					a.moveOpen = true
-					a.moveParent = ""
-					a.moveFolder = ""
-					a.target = nil
-				}
-				if ghostButton(c, a.tr("Trash selected")).Padding(4, 8).Radius(5).Disabled(selectedCount == 0).Clicked() {
-					a.batch("Trash")
-				}
+			if ghostButton(c, a.tr("Move selected…")).Padding(4, 8).Radius(5).Disabled(count == 0).Clicked() {
+				a.batchMove = true
+				a.moveOpen = true
+				a.moveParent = ""
+				a.moveFolder = ""
+				a.target = nil
 			}
-			ui.Box(c).Grow(1)
-			ui.Row(c).Gap(6).Shrink(0).Children(func() {
-				cancel := ghostButton(c, "").Label(a.tr("Cancel selection")).Tooltip(a.tr("Clear selection and exit management")).Padding(4, 10).Radius(5)
-				cancel.Children(func() { ui.Text(c, a.tr("Cancel")).Label(a.tr("Cancel selection")).SingleLine() })
-				if cancel.Clicked() {
-					a.endSelection()
-				}
-				if ghostButton(c, a.tr("Done")).Padding(4, 10).Radius(5).Background(t.Background).Clicked() {
-					a.endSelection()
-				}
-			})
-		}
-		if a.section == "Trash" && len(notes) > 0 {
-			ui.Box(c).Grow(1)
-			if ghostButton(c, a.tr("Empty Trash…")).Padding(4, 8).Radius(5).TextColor(ui.Hex("#ff3b30")).Clicked() {
-				a.emptyTrashOpen = true
+			if ghostButton(c, a.tr("Trash selected")).Padding(4, 8).Radius(5).Disabled(count == 0).Clicked() {
+				a.batch("Trash")
 			}
 		}
+		ui.Box(c).Grow(1)
+		ui.Row(c).Gap(6).Shrink(0).Children(func() {
+			cancel := ghostButton(c, "").Label(a.tr("Cancel selection")).Tooltip(a.tr("Clear selection and exit management")).Padding(4, 10).Radius(5)
+			cancel.Children(func() { ui.Text(c, a.tr("Cancel")).Label(a.tr("Cancel selection")).SingleLine() })
+			if cancel.Clicked() {
+				a.endSelection()
+			}
+			if ghostButton(c, a.tr("Done")).Padding(4, 10).Radius(5).Background(doneBackground).Clicked() {
+				a.endSelection()
+			}
+		})
 	})
+}
+
+func (a *app) selectAllControl(c *ui.Context, notes []*library.Note) int {
+	count := 0
+	for _, n := range notes {
+		if a.selected[n.ID] {
+			count++
+		}
+	}
+	all := count > 0 && count == len(notes)
+	label := a.tr("Select all")
+	if all {
+		label = a.tr("Deselect all")
+	}
+	var changed bool
+	if a.section == "Trash" {
+		state := ui.CheckOff
+		if all {
+			state = ui.CheckOn
+		} else if count > 0 {
+			state = ui.CheckMixed
+		}
+		changed = ui.CheckboxState(c, &state, label).Disabled(len(notes) == 0).Changed()
+	} else {
+		changed = ghostButton(c, label).Padding(4, 8).Radius(5).Disabled(len(notes) == 0).Clicked()
+	}
+	if !changed {
+		return count
+	}
+	for _, n := range notes {
+		if all {
+			delete(a.selected, n.ID)
+		} else {
+			a.selected[n.ID] = true
+		}
+	}
+	if all {
+		return 0
+	}
+	return len(notes)
 }
 
 func (a *app) libraryOverlays(c *ui.Context) {

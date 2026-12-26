@@ -66,6 +66,65 @@ func TestTrashGroupedActionsAndRetentionUI(t *testing.T) {
 	}
 }
 
+func TestTrashToolbarModes(t *testing.T) {
+	for _, lang := range []string{"en", "zh-CN"} {
+		t.Run(lang, func(t *testing.T) {
+			a := testApp(t)
+			a.lib.Settings.Language, a.lib.Settings.Appearance, a.lib.Settings.List = lang, "Dark", true
+			for _, title := range []string{"Project notes", "Release plan"} {
+				a.createNote("", title)
+				a.trash(a.current)
+			}
+			a.home("Trash")
+			tt := ui.NewTester(a.view, 1440, 820)
+			capture := func(name string) {
+				if dir := os.Getenv("MORY_TEST_IMAGES"); dir != "" {
+					saveImage(t, tt, filepath.Join(dir, "trash-"+name+"-"+lang+".png"))
+				}
+			}
+			capture("browse")
+			empty := a.tr("Empty Trash…")
+			hint := a.trf("Items in Trash are permanently deleted after %d days.", 30)
+			for _, width := range []int{1440, 1000} {
+				tt.SetSize(width, 620)
+				text, ok := tt.Find(hint)
+				clear, found := tt.AccessByRole(ui.RoleButton, empty)
+				if !ok || !found || clear.Offscreen || text.X+text.W > clear.Bounds.X || !clear.Bounds.Contains(clear.Bounds.X, text.Y+text.H/2) {
+					t.Fatal("retention and empty actions should share one row", text, clear)
+				}
+				before, _ := tt.Find(a.tr("Library contents"))
+				click(t, tt, a.tr("Select notes"))
+				after, _ := tt.Find(a.tr("Library contents"))
+				if tt.HasText(empty) || tt.HasText(hint) || before.Y != after.Y {
+					t.Fatal("management should replace the entire trash toolbar without moving the list", before, after)
+				}
+				click(t, tt, a.tr("Select ")+"Release plan")
+				all, ok := tt.AccessByRole(ui.RoleCheckBox, a.tr("Select all"))
+				if !ok || !all.Mixed || !tt.HasText(a.trf("%d selected", 1)) {
+					t.Fatal("partial selection is not reflected in the toolbar", all)
+				}
+				if width == 1440 {
+					capture("selection")
+				}
+				click(t, tt, a.tr("Done"))
+			}
+			click(t, tt, a.tr("Select notes"))
+			click(t, tt, a.tr("Select all"))
+			a.query = "no matches"
+			tt.Frame()
+			if !a.selecting || tt.HasText(empty) || !tt.HasText(a.trf("%d selected", 0)) {
+				t.Fatal("a filter must not discard the selection or show global actions")
+			}
+			a.query = ""
+			tt.Frame()
+			click(t, tt, a.tr("Restore selected"))
+			if a.selecting || tt.HasText(empty) || !tt.HasText(a.tr("Trash is empty")) {
+				t.Fatal("restoring all items should return to the empty state")
+			}
+		})
+	}
+}
+
 func TestTrashFallbackAndExpiryUI(t *testing.T) {
 	a := testApp(t)
 	a.createNote("", "Orphan")

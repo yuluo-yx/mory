@@ -115,6 +115,51 @@ func TestSingleThemeAndCustomCSSFlow(t *testing.T) {
 	}
 }
 
+func TestWritingStyleActionsLayout(t *testing.T) {
+	for _, lang := range []string{"en", "zh-CN"} {
+		t.Run(lang, func(t *testing.T) {
+			a := testApp(t)
+			a.settingsOpen, a.settingsTab = true, "Themes"
+			a.lib.Settings.Language, a.lib.Settings.Appearance = lang, "Dark"
+			tt := ui.NewTester(a.view, 1280, 820)
+			check := func(layout string) {
+				t.Helper()
+				viewport, _ := tt.Find(a.tr("Settings rows"))
+				button := func(label string) ui.Rect {
+					t.Helper()
+					b, ok := tt.AccessByRole(ui.RoleButton, a.tr(label))
+					r := b.Bounds
+					if !ok || b.Offscreen || r.X < viewport.X || r.X+r.W > viewport.X+viewport.W || r.Y+r.H > viewport.Y+viewport.H {
+						t.Fatal(layout, label, "outside settings", r, viewport)
+					}
+					return r
+				}
+				copyTheme, edit := button("Duplicate theme"), button("Edit CSS")
+				folder, importCSS, reset := button("Open themes folder"), button("Import CSS…"), button("Reset theme")
+				if copyTheme.X+copyTheme.W > edit.X || edit.Y+edit.H > folder.Y || folder.X+folder.W > importCSS.X || importCSS.X+importCSS.W > reset.X {
+					t.Fatal(layout, "theme action groups overlap", copyTheme, edit, folder, importCSS, reset)
+				}
+				if dir := os.Getenv("MORY_TEST_IMAGES"); dir != "" {
+					saveImage(t, tt, filepath.Join(dir, "theme-"+layout+"-"+lang+".png"))
+				}
+			}
+			check("default")
+			if err := os.WriteFile(filepath.Join(a.lib.Dir, "themes", "yuluo.css"), []byte(".page{color:#234567} .unsupported{color:red}"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			a.docTheme = nil
+			a.lib.Settings.SidebarWidth = maxSidebarWidth
+			tt.SetSize(1000, 620)
+			check("compact")
+			if !tt.HasText(a.tr("Custom theme")) || !tt.HasText(a.trf("%d unsupported or invalid declarations", 1)) {
+				t.Fatal("custom override or CSS warning missing")
+			}
+			click(t, tt, a.tr("Reset theme"))
+			check("selector")
+		})
+	}
+}
+
 func TestResetDefaultOverrideKeepsCopiesAndRollsBackOnConflict(t *testing.T) {
 	a := testApp(t)
 	dir := filepath.Join(a.lib.Dir, "themes")

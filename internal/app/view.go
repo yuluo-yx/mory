@@ -153,6 +153,13 @@ func ghostButton(c *ui.Context, label string) ui.Element {
 	return btn
 }
 
+func iconTextButton(c *ui.Context, button ui.Element, icon *ui.SVG, label string) ui.Element {
+	return button.Label(label).Gap(6).Children(func() {
+		ui.Icon(c, icon).Size(14, 14)
+		ui.Text(c, label).SingleLine()
+	})
+}
+
 const sidebarFontSize float32 = 15
 
 func (a *app) sidebar(c *ui.Context) ui.Element {
@@ -543,6 +550,10 @@ func (a *app) treeNote(c *ui.Context, n *library.Note, depth int, seen map[strin
 func (a *app) homeView(c *ui.Context) {
 	t := c.Theme()
 	folders, notes := a.homeContents()
+	emptyTrash := a.section == "Trash" && a.query == "" && len(notes) == 0
+	if emptyTrash && a.selecting {
+		a.endSelection()
+	}
 	bar := c.TitleBar()
 	headerHeight := float32(52)
 	if bar.Height > 0 {
@@ -673,7 +684,7 @@ func (a *app) homeView(c *ui.Context) {
 			if a.selecting {
 				manageLabel = "Done selecting"
 			}
-			manageBtn := ghostButton(c, "").Label(a.tr(manageLabel)).Padding(5, 10).Radius(6)
+			manageBtn := ghostButton(c, "").Label(a.tr(manageLabel)).Padding(5, 10).Radius(6).Disabled(emptyTrash)
 			if a.selecting {
 				manageBtn.Background(t.Accent.Alpha(0.12))
 			} else if manageBtn.Hovered() {
@@ -735,10 +746,11 @@ func (a *app) homeView(c *ui.Context) {
 			})
 		})
 
-		if a.section == "Trash" {
-			ui.Text(c, a.tr("Deleted documents and their child notes are kept for 30 days, then permanently deleted. Mory Trash is separate from the system Trash.")).FontSize(12).TextColor(t.TextMuted).FillWidth()
+		if a.selecting {
+			a.batchBar(c, notes)
+		} else if a.section == "Trash" && len(notes) > 0 {
+			a.trashBar(c)
 		}
-		a.batchBar(c, notes)
 
 		ui.Scroll(c.Key("home-"+a.section+"-"+a.folder)).Label(a.tr("Library contents")).Grow(1).MinHeight(0).Gap(14).Padding(4, 8, 12, 4).Children(func() {
 			if len(notes) == 0 && len(folders) == 0 {
@@ -749,6 +761,7 @@ func (a *app) homeView(c *ui.Context) {
 							ui.Text(c, a.tr("No matching documents in Trash.")).FontSize(20).TextColor(t.TextMuted)
 						} else {
 							ui.Text(c, a.tr("Trash is empty")).FontSize(20).Bold().TextColor(t.TextMuted)
+							a.trashRetentionText(c)
 						}
 						return
 					}
