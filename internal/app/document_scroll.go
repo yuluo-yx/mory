@@ -77,7 +77,7 @@ func (a *app) pageHeaderOverlay(c *ui.Context) {
 				if outline && a.outlineSide() == "Left" {
 					ui.Box(c).Width(a.outlineWidth()).Shrink(0)
 				}
-				ui.Themed(c, a.pageTheme(c.Theme())).Label(a.tr("Document title area")).Grow(1).MinWidth(0).Padding(24, 40, 0).Background(c.Theme().Background).PassThrough().Draw(func(_ *ui.Painter, r ui.Rect) {
+				ui.Themed(c, a.pageTheme(c.Theme())).Label(a.tr("Document title area")).Grow(1).MinWidth(0).Padding(24, 40, 0).PassThrough().Draw(func(_ *ui.Painter, r ui.Rect) {
 					if r.H != a.pageHeaderHeight {
 						a.pageHeaderHeight = r.H
 						c.AnimationFrame()

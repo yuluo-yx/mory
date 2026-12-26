@@ -15,6 +15,54 @@ import (
 	"github.com/yuluo-yx/mory/internal/library"
 )
 
+func TestDocumentHeaderAlignment(t *testing.T) {
+	for _, appearance := range []string{"Dark", "Light"} {
+		t.Run(appearance, func(t *testing.T) {
+			a := testApp(t)
+			a.lib.Settings.Appearance = appearance
+			a.lib.Settings.Language = "zh-CN"
+			a.lib.Settings.OutlineSide = "Left"
+			a.createNote("Body", "En")
+			tt := ui.NewTester(a.view, 1280, 820)
+			tt.Frame()
+			header, headerOK := tt.Find(a.tr("Document title area"))
+			info, infoOK := tt.Find(a.tr("Modified ") + a.dateText(a.current.Updated, true))
+			if !headerOK || !infoOK {
+				t.Fatal("missing document header or modification date")
+			}
+			img := tt.Image()
+			x, y := int(header.X)+4, int(header.Y+header.H)
+			above, below := img.RGBAAt(x, y-4), img.RGBAAt(x, y+4)
+			if above != below {
+				t.Errorf("page background changes at header: %v -> %v", above, below)
+			}
+
+			checkLeftEdge := func(label string) {
+				t.Helper()
+				row, ok := tt.Find(a.tr(label))
+				if !ok {
+					t.Fatal("missing header control", label)
+				}
+				for x := int(info.X); x < int(info.X)+5; x++ {
+					for y := int(row.Y); y < int(row.Y+row.H); y++ {
+						if img.RGBAAt(x, y) != above {
+							return
+						}
+					}
+				}
+				t.Errorf("%s is not aligned with the modification date at x=%v", label, info.X)
+			}
+			checkLeftEdge("Add icon")
+			checkLeftEdge("Document title")
+			click(t, tt, a.tr("Add icon"))
+			tt.Move(0, 0)
+			img = tt.Image()
+			checkLeftEdge("Choose cover…")
+			checkLeftEdge("Change icon")
+		})
+	}
+}
+
 func TestDocumentPagePlacement(t *testing.T) {
 	a := testApp(t)
 	a.createNote("# Page heading\n\nThe document stays readable on a wide screen.", "Page placement")

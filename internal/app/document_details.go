@@ -167,9 +167,10 @@ func (a *app) documentHeader(c *ui.Context) {
 	}
 
 	// 2. Hover / Action Bar above title (Add icon / Add cover)
-	ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(2, 0, 8).Children(func() {
+	const actionPadding = 8
+	ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(2, 0, 8).MarginStart(-actionPadding).Children(func() {
 		if n.Icon == "" {
-			btnAddIcon := ghostButton(c, "").Label(a.tr("Add icon")).Padding(4, 8).Radius(6)
+			btnAddIcon := ghostButton(c, "").Label(a.tr("Add icon")).Padding(4, actionPadding).Radius(6)
 			btnAddIcon.Children(func() {
 				ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
 					ui.Icon(c, iconSmile()).Width(14).Height(14).TextColor(t.TextMuted)
@@ -182,7 +183,7 @@ func (a *app) documentHeader(c *ui.Context) {
 			}
 		}
 		if n.Cover == "" {
-			btnAddCover := ghostButton(c, "").Label(a.tr("Choose cover…")).Tooltip(a.tr("Add cover")).Padding(4, 8).Radius(6)
+			btnAddCover := ghostButton(c, "").Label(a.tr("Choose cover…")).Tooltip(a.tr("Add cover")).Padding(4, actionPadding).Radius(6)
 			btnAddCover.Children(func() {
 				ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
 					ui.Icon(c, iconImage()).Width(14).Height(14).TextColor(t.TextMuted)
@@ -198,7 +199,7 @@ func (a *app) documentHeader(c *ui.Context) {
 	// 3. Document Icon & Title Header
 	ui.Row(c).Gap(12).AlignItems(ui.Center).Padding(0, 0, 6).Children(func() {
 		if n.Icon != "" {
-			iconBtn := ghostButton(c, "").Label(a.tr("Change icon")).Padding(4, 6).Radius(8)
+			iconBtn := ghostButton(c, "").Label(a.tr("Change icon")).Padding(4, actionPadding).MarginStart(-actionPadding).Radius(8)
 			if iconBtn.Hovered() {
 				iconBtn.Background(t.SurfaceHover)
 			}
@@ -233,7 +234,8 @@ func (a *app) documentHeader(c *ui.Context) {
 				})
 			})
 		}
-		title := ui.TextInput(c, &n.Title).Label(a.tr("Document title")).Placeholder(a.tr("Untitled")).PlaceholderColor(t.TextMuted).Font(typography.Display).FontSize(32).Bold().LetterSpacing(-0.5).Grow(1).Background(ui.Transparent).Border(0, ui.Transparent)
+		title := ui.TextInput(c, &n.Title).Label(a.tr("Document title")).Placeholder(a.tr("Untitled")).PlaceholderColor(t.TextMuted).
+			Font(typography.Display).FontSize(32).Bold().LetterSpacing(-0.5).Grow(1).PaddingX(0).Background(ui.Transparent).Border(0, ui.Transparent)
 		if title.Focused() && a.blockEditor != nil {
 			a.blockEditor.tableSelection = ""
 		}
